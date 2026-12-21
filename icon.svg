@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <!-- 왼쪽 하단(0,512)만 직각, 나머지 3개 모서리만 둥글게 -->
+    <clipPath id="rr">
+      <path d="M 108,0 L 404,0 Q 512,0 512,108 L 512,404 Q 512,512 404,512 L 0,512 L 0,108 Q 0,0 108,0 Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#rr)">
+    <rect width="512" height="512" fill="#ffffff"/>
+    <rect width="512" height="176" fill="url(#bgGrad)"/>
+    <text x="256" y="120" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="68" font-weight="800" fill="#ffffff">전문가계부</text>
+    <text x="256" y="360" text-anchor="middle" font-family="'Pretendard', sans-serif" font-size="184" font-weight="800" fill="#1e293b">₩</text>
+    <rect x="108" y="402" width="296" height="30" rx="15" fill="#10b981"/>
+  </g>
+  <path d="M 108,2 L 404,2 Q 510,2 510,108 L 510,404 Q 510,510 404,510 L 2,510 L 2,108 Q 2,2 108,2 Z" fill="none" stroke="rgba(30,41,59,0.2)" stroke-width="4"/>
+</svg>
