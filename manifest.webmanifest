@@ -1,4 +1,5 @@
 {
+  "id": "/gagebu-pro/",
   "name": "내맘대로 전문가계부",
   "short_name": "내맘대로 전문가계부",
   "description": "무서버 로컬 저장 내맘대로 전문가계부 (단일 HTML · IndexedDB)",
