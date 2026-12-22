@@ -782,7 +782,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.36</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.37</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -4378,6 +4378,214 @@
       });
     }
 
+    async function parseXlsxFileToSheets(file) {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const dv = new DataView(buf.buffer);
+      let eocd = -1;
+      for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error("올바른 .xlsx 파일이 아닙니다.");
+      const cdOffset = dv.getUint32(eocd + 16, true);
+      const cdCount = dv.getUint16(eocd + 10, true);
+      const files = new Map();
+      let p = cdOffset;
+      const td = new TextDecoder("utf-8");
+      for (let i = 0; i < cdCount && p + 46 <= buf.length; i++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const method = dv.getUint16(p + 10, true);
+        const compSize = dv.getUint32(p + 20, true);
+        const nameLen = dv.getUint16(p + 28, true);
+        const extraLen = dv.getUint16(p + 30, true);
+        const cmtLen = dv.getUint16(p + 32, true);
+        const lfhOff = dv.getUint32(p + 42, true);
+        const name = td.decode(buf.subarray(p + 46, p + 46 + nameLen));
+        p += 46 + nameLen + extraLen + cmtLen;
+        const lNameLen = dv.getUint16(lfhOff + 26, true);
+        const lExtraLen = dv.getUint16(lfhOff + 28, true);
+        const dataStart = lfhOff + 30 + lNameLen + lExtraLen;
+        const compBytes = buf.subarray(dataStart, dataStart + compSize);
+        files.set(name, { method, compBytes });
+      }
+      const readEntryText = async (name) => {
+        const entry = files.get(name);
+        if (!entry) return null;
+        let outBytes = entry.compBytes;
+        if (entry.method === 8) {
+          if (typeof DecompressionStream === "undefined") throw new Error("이 브라우저는 .xlsx 압축 해제를 지원하지 않습니다. CSV로 저장 후 업로드해 주세요.");
+          const ds = new DecompressionStream("deflate-raw");
+          const w = ds.writable.getWriter();
+          w.write(entry.compBytes);
+          w.close();
+          outBytes = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+        }
+        return td.decode(outBytes);
+      };
+      const parser = new DOMParser();
+      const sharedStrings = [];
+      const ssXml = await readEntryText("xl/sharedStrings.xml");
+      if (ssXml) {
+        const ssDoc = parser.parseFromString(ssXml, "application/xml");
+        ssDoc.querySelectorAll("si").forEach((si) => {
+          const txt = [...si.querySelectorAll("t")].map((t) => t.textContent || "").join("");
+          sharedStrings.push(txt);
+        });
+      }
+      const colToIdx = (ref) => {
+        const letters = (ref || "").replace(/[0-9]/g, "");
+        let n = 0;
+        for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+        return Math.max(0, n - 1);
+      };
+      const sheetMeta = [];
+      const wbXml = await readEntryText("xl/workbook.xml");
+      const relsXml = await readEntryText("xl/_rels/workbook.xml.rels");
+      if (wbXml && relsXml) {
+        const wbDoc = parser.parseFromString(wbXml, "application/xml");
+        const relDoc = parser.parseFromString(relsXml, "application/xml");
+        const relMap = {};
+        relDoc.querySelectorAll("Relationship").forEach((el) => {
+          relMap[el.getAttribute("Id")] = (el.getAttribute("Target") || "").replace(/^\/?/, "");
+        });
+        wbDoc.querySelectorAll("sheet").forEach((sh) => {
+          const rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+          let target = relMap[rid] || "";
+          if (target && !target.startsWith("xl/")) target = "xl/" + target;
+          if (target) sheetMeta.push({ name: sh.getAttribute("name") || "", path: target });
+        });
+      }
+      if (sheetMeta.length === 0) {
+        for (const k of files.keys()) {
+          if (/^xl\/worksheets\/sheet\d+\.xml$/i.test(k)) sheetMeta.push({ name: "", path: k });
+        }
+      }
+      const result = [];
+      for (const sm of sheetMeta) {
+        const xml = await readEntryText(sm.path);
+        if (!xml) continue;
+        const doc = parser.parseFromString(xml, "application/xml");
+        const rows = [];
+        doc.querySelectorAll("sheetData > row").forEach((rEl) => {
+          const rowArr = [];
+          rEl.querySelectorAll("c").forEach((cEl) => {
+            const idx = colToIdx(cEl.getAttribute("r"));
+            const tp = cEl.getAttribute("t");
+            let val = "";
+            if (tp === "inlineStr") {
+              val = [...cEl.querySelectorAll("t")].map((t) => t.textContent || "").join("");
+            } else {
+              const vEl = cEl.querySelector("v");
+              const rawV = vEl ? (vEl.textContent || "") : "";
+              val = tp === "s" ? (sharedStrings[Number(rawV)] ?? "") : rawV;
+            }
+            rowArr[idx] = String(val).trim();
+          });
+          if (rowArr.some((x) => x)) rows.push(rowArr);
+        });
+        if (rows.length > 0) result.push({ sheetName: sm.name, rows });
+      }
+      return result;
+    }
+
+    function parseCsvTextToRows(text) {
+      const rows = [];
+      let cur = [], field = "", inQ = false;
+      const clean = String(text || "").replace(/^\uFEFF/, "");
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        if (inQ) {
+          if (ch === '"' && clean[i + 1] === '"') { field += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else field += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === "," || ch === "\t") { cur.push(field.trim()); field = ""; }
+          else if (ch === "\r" || ch === "\n") {
+            if (ch === "\r" && clean[i + 1] === "\n") i++;
+            cur.push(field.trim()); field = "";
+            if (cur.some((x) => x)) rows.push(cur);
+            cur = [];
+          } else field += ch;
+        }
+      }
+      cur.push(field.trim());
+      if (cur.some((x) => x)) rows.push(cur);
+      return rows;
+    }
+
+    function normalizeFeDateCell(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^\d{5}(\.\d+)?$/.test(s)) {
+        const serial = Math.floor(Number(s));
+        if (serial > 20000 && serial < 70000) {
+          const dt = new Date(Date.UTC(1899, 11, 30) + serial * 86400000);
+          return dt.toISOString().slice(0, 10);
+        }
+      }
+      const m = s.match(/^(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+      return "";
+    }
+
+    function extractFeRecordsFromSheets(sheets, defaultDir) {
+      const records = [];
+      for (const { sheetName, rows } of sheets) {
+        if (!rows || rows.length === 0) continue;
+        let hdrIdx = -1;
+        let colMap = { dir: -1, person: -1, event: -1, amount: -1, date: -1, period: -1 };
+        for (let r = 0; r < Math.min(6, rows.length); r++) {
+          const row = rows[r].map((c) => String(c || "").replace(/\s+/g, "").toLowerCase());
+          const pIdx = row.findIndex((c) => /^(사람이름|이름|성명|성함)$/.test(c) || c.includes("이름") || c.includes("성명"));
+          const aIdx = row.findIndex((c) => /^(금액|부의금|축의금|경조사비)$/.test(c) || c.includes("금액"));
+          if (pIdx >= 0 && aIdx >= 0) {
+            hdrIdx = r;
+            colMap.person = pIdx;
+            colMap.amount = aIdx;
+            colMap.dir = row.findIndex((c) => /^(구분|종류|방향)$/.test(c));
+            colMap.event = row.findIndex((c) => /행사|내용|비고|관계|소속|메모/.test(c) && !/시기/.test(c));
+            colMap.date = row.findIndex((c) => /^(날짜|일자|일시)$/.test(c) || c.includes("날짜"));
+            colMap.period = row.findIndex((c) => /시기/.test(c));
+            break;
+          }
+        }
+        const startRow = hdrIdx >= 0 ? hdrIdx + 1 : 0;
+        if (hdrIdx < 0) {
+          colMap = { dir: 0, person: 1, event: 2, amount: 3, date: 4, period: 5 };
+        }
+        for (let r = startRow; r < rows.length; r++) {
+          const row = rows[r];
+          if (!row) continue;
+          const person = String(row[colMap.person] || "").trim();
+          const amt = parseMoney(row[colMap.amount]);
+          if (!person || amt <= 0) continue;
+          if (/^(합계|소계|총계|계)$/.test(person.replace(/\s+/g, ""))) continue;
+          let dir = defaultDir === "sent" ? "sent" : "received";
+          if (colMap.dir >= 0 && row[colMap.dir]) {
+            const dv = String(row[colMap.dir]).trim();
+            if (/보낸|지출|송금|출금|sent/i.test(dv)) dir = "sent";
+            else if (/받은|수입|입금|recv|received/i.test(dv)) dir = "received";
+          }
+          const rawDate = colMap.date >= 0 ? row[colMap.date] : "";
+          const normDate = normalizeFeDateCell(rawDate);
+          const isUnk = !normDate;
+          const periodTxt = (colMap.period >= 0 ? String(row[colMap.period] || "").trim() : "") || (isUnk ? (sheetName || "") : "");
+          const evTxt = colMap.event >= 0 ? String(row[colMap.event] || "").trim() : "";
+          records.push({
+            id: newId("fe"),
+            direction: dir,
+            person,
+            event_name: evTxt,
+            amount: amt,
+            date: normDate,
+            date_unknown: isUnk,
+            period_note: isUnk ? periodTxt : "",
+          });
+        }
+      }
+      return records;
+    }
+
     function renderStatEvent() {
       const box = document.getElementById("stat-event-box");
       if (!box) return;
@@ -4442,6 +4650,14 @@
               <button type="button" id="fe-cancel-edit" class="btn-secondary hidden">취소</button>
             </div>
           </form>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+            <span class="muted" style="font-size:12px;">📂 과거 내역이 많다면 <strong>엑셀(.xlsx / .csv)</strong> 파일로 한 번에 업로드할 수 있습니다.</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" id="fe-excel-tpl-btn" class="btn-secondary" style="padding:4px 10px; font-size:12px;">📥 엑셀 양식(CSV) 받기</button>
+              <label for="fe-excel-file" class="btn-lime" style="padding:4px 10px; font-size:12px; cursor:pointer; display:inline-block;">📤 엑셀/CSV 일괄 업로드</label>
+              <input type="file" id="fe-excel-file" accept=".xlsx,.csv,.txt" class="hidden" />
+            </div>
+          </div>
         </div>
 
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
@@ -4556,6 +4772,55 @@
         await saveState();
         resetFeForm();
         renderEventResults();
+      });
+
+      document.getElementById("fe-excel-tpl-btn").addEventListener("click", () => {
+        const csv = "\uFEFF구분,사람 이름,행사/내용,금액,날짜,시기메모\n받은,홍길동,어머님 부의금 · 친구,100000,,2021년경\n보낸,임꺽정,아들 결혼식 축의금,100000,2022-05-14,\n";
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "경조사_일괄업로드_양식.csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+
+      document.getElementById("fe-excel-file").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        try {
+          let sheets = [];
+          if (/\.xlsx$/i.test(file.name)) {
+            sheets = await parseXlsxFileToSheets(file);
+          } else {
+            const buf = await file.arrayBuffer();
+            let txt = new TextDecoder("utf-8").decode(buf);
+            if (!txt.includes("이름") && !txt.includes("금액") && !txt.includes("성명")) {
+              try {
+                const euc = new TextDecoder("euc-kr").decode(buf);
+                if (euc.includes("이름") || euc.includes("금액") || euc.includes("성명")) txt = euc;
+              } catch {}
+            }
+            sheets = [{ sheetName: "", rows: parseCsvTextToRows(txt) }];
+          }
+          const parsed = extractFeRecordsFromSheets(sheets, dirInp.value);
+          if (parsed.length === 0) {
+            alert("추가할 경조사 내역을 찾지 못했습니다.\n(열 이름에 '사람 이름', '금액'이 포함되어야 하며, '엑셀 양식(CSV) 받기'를 참고해 주세요.)");
+            return;
+          }
+          const sentCnt = parsed.filter((x) => x.direction === "sent").length;
+          const recvCnt = parsed.filter((x) => x.direction === "received").length;
+          const sumAmt = parsed.reduce((s, x) => s + x.amount, 0);
+          if (!confirm(`파일에서 총 ${parsed.length}건(보낸 ${sentCnt}건 · 받은 ${recvCnt}건, 합계 ${sumAmt.toLocaleString()}원)을 불러왔습니다.\n\n경조사통계에 일괄 추가할까요? (가계부 통장 잔액에는 포함되지 않습니다)`)) {
+            return;
+          }
+          dbState.family_event_records.push(...parsed);
+          await saveState();
+          renderEventResults();
+          alert(`${parsed.length}건이 경조사통계에 추가되었습니다.`);
+        } catch (err) {
+          alert(`파일 처리 중 오류가 발생했습니다: ${err?.message || err}`);
+        }
       });
 
       const searchInp = document.getElementById("fe-search-input");
@@ -7698,9 +7963,10 @@
     }
 
 
-    const APP_VERSION = "v9.36";
+    const APP_VERSION = "v9.37";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
+      "<strong>경조사통계 엑셀 일괄 업로드</strong>: .xlsx / .csv 파일을 업로드해 과거 경조사 내역을 한 번에 등록하고 샘플 양식(CSV)을 받을 수 있습니다.",
       "<strong>모바일 지출항목명 너비 확대</strong>: 소항목 열과 여백을 줄여 모바일에서도 긴 지출항목명이 잘리지 않고 한눈에 보이도록 개선했습니다.",
       "<strong>모바일 항목 설정 화면 개선</strong>: 수입항목·지출항목 설정 표에서 모바일에서도 [삭제] 버튼까지 한 화면에 모두 보이도록 최적화했습니다.",
       "<strong>경조사통계 특화 기능</strong>: 보낸/받은 경조사 비교·인물 검색·과거 내역·통계 전용 수정/원복 지원",
