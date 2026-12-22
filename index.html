@@ -739,20 +739,20 @@
       }
       #income-cats-box .data-table th:nth-child(1), #income-cats-box .data-table th:nth-child(2),
       #expense-cats-box .data-table th:nth-child(1), #expense-cats-box .data-table th:nth-child(2) {
-        width: 28px !important;
+        width: 24px !important;
       }
       #income-cats-box .data-table th:last-child,
       #expense-cats-box .data-table th:last-child {
-        width: 44px !important;
+        width: 38px !important;
       }
       #expense-cats-box .data-table th:nth-child(4) {
-        width: 72px !important; font-size: 10.5px; white-space: normal !important; line-height: 1.15;
+        width: 56px !important; font-size: 10.5px; white-space: normal !important; line-height: 1.15;
       }
       .inc-cat-name, .exp-major-name, .exp-minor-name {
-        width: 100% !important; min-width: 0 !important; font-size: 12px !important; padding: 4px 5px !important; box-sizing: border-box;
+        width: 100% !important; min-width: 0 !important; font-size: 12px !important; padding: 4px 4px !important; box-sizing: border-box;
       }
       .inc-cat-del, .exp-major-del, .exp-minor-del, .exp-open-minor {
-        padding: 3px 5px !important; font-size: 11px !important;
+        padding: 3px 4px !important; font-size: 10.5px !important;
       }
     }
   </style>
@@ -782,7 +782,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.35</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.36</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -4074,7 +4074,7 @@
                   <th style="width:38px; text-align:center;">No.</th>
                   <th style="width:38px; text-align:center;">선택</th>
                   <th style="text-align:center;">지출항목</th>
-                  <th style="width:108px; text-align:center; white-space:nowrap;">소항목수정/추가</th>
+                  <th style="width:78px; text-align:center; white-space:nowrap;">소항목 추가</th>
                   <th style="width:58px; text-align:center;">삭제</th>
                 </tr>
               </thead>
@@ -4084,7 +4084,7 @@
                     <td style="text-align:center;">${idx + 1}</td>
                     <td style="text-align:center;"><input type="checkbox" class="exp-major-chk" data-id="${m.id}" /></td>
                     <td style="text-align:center;"><input type="text" class="exp-major-name" data-id="${m.id}" value="${(m.name || "").replace(/"/g, "&quot;")}" style="width:100%; max-width:190px; box-sizing:border-box;" /></td>
-                    <td style="text-align:center; white-space:nowrap;"><button type="button" class="btn-secondary exp-open-minor" data-id="${m.id}" style="padding:2px 6px; white-space:nowrap;">소항목 설정</button></td>
+                    <td style="text-align:center; white-space:nowrap;"><button type="button" class="btn-secondary exp-open-minor" data-id="${m.id}" style="padding:2px 6px; white-space:nowrap;">소항목</button></td>
                     <td style="text-align:center;"><button type="button" class="btn-lime exp-major-del" data-id="${m.id}">삭제</button></td>
                   </tr>`).join("") || '<tr><td colspan="5" style="text-align:center;" class="muted">등록된 지출항목이 없습니다.</td></tr>'}
               </tbody>
@@ -7698,9 +7698,10 @@
     }
 
 
-    const APP_VERSION = "v9.35";
+    const APP_VERSION = "v9.36";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
+      "<strong>모바일 지출항목명 너비 확대</strong>: 소항목 열과 여백을 줄여 모바일에서도 긴 지출항목명이 잘리지 않고 한눈에 보이도록 개선했습니다.",
       "<strong>모바일 항목 설정 화면 개선</strong>: 수입항목·지출항목 설정 표에서 모바일에서도 [삭제] 버튼까지 한 화면에 모두 보이도록 최적화했습니다.",
       "<strong>경조사통계 특화 기능</strong>: 보낸/받은 경조사 비교·인물 검색·과거 내역·통계 전용 수정/원복 지원",
       "<strong>프리미엄 네이비 · 슬레이트 디자인</strong>: 눈이 편한 저채도 색상과 달력 오늘/선택일/예정/완료 구분 강화",
