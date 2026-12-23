@@ -782,7 +782,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.48</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.49</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -1328,8 +1328,10 @@
         <label>날짜 <input name="date" id="tx-date-input" type="date" required /></label>
         <div id="wrap-category" class="form-field-box" style="grid-column: span 2;">항목선택
           <span style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-            <span>대:</span><select name="major_category" id="tx-major-cat" style="min-width:140px;"></select>
-            <span>소:</span><select name="minor_category" id="tx-minor-cat" style="min-width:130px;"></select>
+            <span>대:</span><select name="major_category" id="tx-major-cat" style="min-width:120px;"></select>
+            <button type="button" id="tx-major-add-btn" class="btn-secondary" title="새 지출 대항목 추가" style="padding:2px 7px; font-size:12px; flex:0 0 auto;">+</button>
+            <span>소:</span><select name="minor_category" id="tx-minor-cat" style="min-width:110px;"></select>
+            <button type="button" id="tx-minor-add-btn" class="btn-secondary" title="현재 대항목에 새 소항목 추가" style="padding:2px 7px; font-size:12px; flex:0 0 auto;">+</button>
           </span>
         </div>
         <label id="wrap-income-cat" class="hidden">수입항목
@@ -5579,6 +5581,43 @@
       syncMinorSelect("tx-major-cat", "tx-minor-cat");
     }
 
+    async function addInlineExpenseMajorCategory(rawName) {
+      const name = String(rawName || "").trim();
+      if (!name) return null;
+      let existing = dbState.categories.find((c) => c.kind === "expense" && !c.parent_id && c.name === name);
+      if (!existing) {
+        const maxOrder = dbState.categories.reduce((mx, c) => Math.max(mx, c.display_order || 0), 0);
+        existing = { id: newId("cat_exp"), kind: "expense", parent_id: null, name, display_order: maxOrder + 1, is_placeholder: false };
+        dbState.categories.push(existing);
+        await saveState();
+      }
+      populateSelects();
+      const majSel = document.getElementById("tx-major-cat");
+      if (majSel) majSel.value = existing.name;
+      syncTxMinorCategories();
+      return existing;
+    }
+
+    async function addInlineExpenseMinorCategory(rawName) {
+      const name = String(rawName || "").trim();
+      if (!name) return null;
+      const majSel = document.getElementById("tx-major-cat");
+      const majName = majSel ? majSel.value : "";
+      const majObj = dbState.categories.find((c) => c.kind === "expense" && !c.parent_id && c.name === majName);
+      if (!majObj) return null;
+      let existing = dbState.categories.find((c) => c.kind === "expense" && c.parent_id === majObj.id && c.name === name);
+      if (!existing) {
+        const maxOrder = dbState.categories.reduce((mx, c) => Math.max(mx, c.display_order || 0), 0);
+        existing = { id: newId("cat_exp_sub"), kind: "expense", parent_id: majObj.id, name, display_order: maxOrder + 1, is_placeholder: false };
+        dbState.categories.push(existing);
+        await saveState();
+      }
+      syncTxMinorCategories();
+      const minSel = document.getElementById("tx-minor-cat");
+      if (minSel) minSel.value = existing.name;
+      return existing;
+    }
+
     function syncRuleMinorCategories() {
       syncMinorSelect("rule-major-cat", "rule-minor-cat");
     }
@@ -7602,6 +7641,30 @@
         document.getElementById("tx-form-msg").textContent = "";
       });
       document.getElementById("tx-major-cat").addEventListener("change", syncTxMinorCategories);
+      document.getElementById("tx-major-add-btn")?.addEventListener("click", async () => {
+        const input = prompt("새로 추가할 지출 대항목명을 입력하세요.\n(가계부설정 → 지출항목설정에도 자동 추가됩니다)");
+        if (!input || !input.trim()) return;
+        const added = await addInlineExpenseMajorCategory(input);
+        if (added) {
+          document.getElementById("tx-form-msg").textContent = `대항목 '${added.name}'이(가) 가계부설정에 추가되었습니다.`;
+          if (ui.view === "expense-cats") renderExpenseCats();
+        }
+      });
+      document.getElementById("tx-minor-add-btn")?.addEventListener("click", async () => {
+        const majName = document.getElementById("tx-major-cat")?.value || "";
+        const majObj = dbState.categories.find((c) => c.kind === "expense" && !c.parent_id && c.name === majName);
+        if (!majObj) {
+          alert("소항목을 추가할 대항목을 먼저 선택하거나 대항목 옆 [+] 버튼으로 추가해 주세요.");
+          return;
+        }
+        const input = prompt(`[${majObj.name}] 대항목에 추가할 소항목명을 입력하세요.\n(가계부설정 → 지출항목설정에도 자동 추가됩니다)`);
+        if (!input || !input.trim()) return;
+        const added = await addInlineExpenseMinorCategory(input);
+        if (added) {
+          document.getElementById("tx-form-msg").textContent = `소항목 '${majObj.name} > ${added.name}'이(가) 가계부설정에 추가되었습니다.`;
+          if (ui.view === "expense-cats") renderExpenseCats();
+        }
+      });
       document.getElementById("tx-type-input").addEventListener("change", (e) => toggleLoanFields(e.target.value));
       document.getElementById("tx-card-kind").addEventListener("change", () => toggleLoanFields(document.getElementById("tx-type-input").value));
       document.getElementById("tx-form").addEventListener("submit", async (e) => {
@@ -8525,9 +8588,10 @@
     }
 
 
-    const APP_VERSION = "v9.48";
+    const APP_VERSION = "v9.49";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
+      "<strong>지출작성·카드사용 대·소항목 직접 추가</strong>: 입력 화면의 대·소항목 옆 [+] 버튼으로 새 항목을 바로 추가하면 가계부설정(지출항목설정)에도 자동 등록됩니다.",
       "<strong>카드 엑셀 양식 지출항목·카드 드롭다운 추가</strong>: 카드이용내역 엑셀 양식에서 가계부에 설정한 카드명·지출 대항목·소항목을 드롭다운 목록으로 바로 선택할 수 있습니다.",
       "<strong>이전 카드이용내역 엑셀 일괄 업로드</strong>: 통장/카드설정 → 신용카드 설정에서 전전달·전달 카드 이용내역을 .xlsx/.csv로 한 번에 업로드해 정확한 결제 예정금액을 계산할 수 있습니다.",
       "<strong>경조사 엑셀 양식 기본 예시 9종 추가</strong>: 모친상·부친상·장모상·장인상·빙모상·빙부상·결혼식·아들 결혼식·딸 결혼식 기본 예시를 양식에 수록했습니다.",
