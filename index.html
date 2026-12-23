@@ -782,7 +782,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.45</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.46</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -4804,46 +4804,63 @@
       for (let rn = emptyStart; rn < emptyStart + 30; rn++) {
         rowsXml.push(`<row r="${rn}" ht="21" customHeight="1">${eCell("A"+rn,4)}${eCell("B"+rn,4)}${eCell("C"+rn,5)}${eCell("D"+rn,6)}${eCell("E"+rn,4)}${eCell("F"+rn,4)}${eCell("G"+rn,4)}</row>`);
       }
+      const colLetters = (idx) => {
+        let n = idx + 1, s = "";
+        while (n > 0) { const rem = (n - 1) % 26; s = String.fromCharCode(65 + rem) + s; n = Math.floor((n - 1) / 26); }
+        return s;
+      };
       const expCats = (dbState.categories || [])
         .filter((c) => c.kind === "expense" && !c.is_placeholder)
         .sort((a, b) => (a.display_order || 9999) - (b.display_order || 9999));
       const majCats = expCats.filter((c) => !c.parent_id);
       const minCats = expCats.filter((c) => c.parent_id);
-      const majList = [...new Set(majCats.map((c) => c.name).filter(Boolean))];
-      if (majList.length === 0) majList.push("일반지출");
-      const minList = [...new Set(["일반지출", ...minCats.map((c) => c.name).filter(Boolean)])];
-      const cardList = creditCards.length ? creditCards.map((c) => c.name) : ["신한카드"];
-      const pairList = [];
+      const majEntries = [];
+      const seenMaj = new Set();
       for (const mc of majCats) {
-        const subs = minCats.filter((s) => s.parent_id === mc.id);
-        if (subs.length === 0) pairList.push(`${mc.name} > 일반지출`);
-        else subs.forEach((s) => pairList.push(`${mc.name} > ${s.name}`));
+        const nm = String(mc.name || "").trim();
+        if (!nm || seenMaj.has(nm)) continue;
+        seenMaj.add(nm);
+        const subs = [...new Set(minCats.filter((s) => s.parent_id === mc.id).map((s) => String(s.name || "").trim()).filter(Boolean))];
+        if (subs.length === 0) subs.push("일반지출");
+        majEntries.push({ name: nm, subs });
       }
-      const majEndRow = 1 + majList.length;
-      const minEndRow = 1 + minList.length;
+      if (majEntries.length === 0) majEntries.push({ name: "일반지출", subs: ["일반지출"] });
+      const cardList = creditCards.length ? creditCards.map((c) => c.name) : ["신한카드"];
+      const majEndRow = 1 + majEntries.length;
       const cardEndRow = 1 + cardList.length;
-      const sheet2Rows = [`<row r="1" ht="24" customHeight="1">${sCell("A1","지출 대항목",3)}${sCell("B1","지출 소항목",3)}${sCell("C1","등록 카드명",3)}${sCell("D1","대항목 > 소항목 참고표",3)}</row>`];
-      const maxRefLen = Math.max(majList.length, minList.length, cardList.length, pairList.length);
-      for (let idx = 0; idx < maxRefLen; idx++) {
+      const maxSubRows = Math.max(1, ...majEntries.map((e) => e.subs.length));
+      const totalSheet2Rows = Math.max(majEntries.length, cardList.length, maxSubRows);
+      const hdr2Cells = [
+        sCell("A1", "지출 대항목", 3),
+        sCell("B1", "소항목수", 3),
+        sCell("C1", "등록 카드명", 3),
+        ...majEntries.map((me, i) => sCell(colLetters(4 + i) + "1", me.name, 3)),
+      ].join("");
+      const sheet2Rows = [`<row r="1" ht="24" customHeight="1">${hdr2Cells}</row>`];
+      for (let idx = 0; idx < totalSheet2Rows; idx++) {
         const rn = 2 + idx;
-        const cells = [
-          majList[idx] ? sCell("A" + rn, majList[idx], 4) : "",
-          minList[idx] ? sCell("B" + rn, minList[idx], 4) : "",
-          cardList[idx] ? sCell("C" + rn, cardList[idx], 4) : "",
-          pairList[idx] ? sCell("D" + rn, pairList[idx], 5) : "",
-        ].filter(Boolean).join("");
-        sheet2Rows.push(`<row r="${rn}" ht="20" customHeight="1">${cells}</row>`);
+        const cells = [];
+        if (majEntries[idx]) {
+          cells.push(sCell("A" + rn, majEntries[idx].name, 4));
+          cells.push(nCell("B" + rn, majEntries[idx].subs.length, 4));
+        }
+        if (cardList[idx]) cells.push(sCell("C" + rn, cardList[idx], 4));
+        for (let mIdx = 0; mIdx < majEntries.length; mIdx++) {
+          const subName = majEntries[mIdx].subs[idx];
+          if (subName) cells.push(sCell(colLetters(4 + mIdx) + rn, subName, 5));
+        }
+        if (cells.length) sheet2Rows.push(`<row r="${rn}" ht="20" customHeight="1">${cells.join("")}</row>`);
       }
       const sheet2Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <cols>
     <col min="1" max="1" width="18" customWidth="1"/>
-    <col min="2" max="2" width="20" customWidth="1"/>
+    <col min="2" max="2" width="10" customWidth="1"/>
     <col min="3" max="3" width="18" customWidth="1"/>
-    <col min="4" max="4" width="34" customWidth="1"/>
   </cols>
   <sheetData>${sheet2Rows.join("")}</sheetData>
 </worksheet>`;
+      const subDvFormula = `OFFSET('지출항목_목록'!$E$2,0,MATCH(F4,'지출항목_목록'!$A$2:$A$${majEndRow},0)-1,INDEX('지출항목_목록'!$B$2:$B$${majEndRow},MATCH(F4,'지출항목_목록'!$A$2:$A$${majEndRow},0)),1)`;
       const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <cols>
@@ -4860,7 +4877,7 @@
   <dataValidations count="3">
     <dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" sqref="B4:B36"><formula1>'지출항목_목록'!$C$2:$C$${cardEndRow}</formula1></dataValidation>
     <dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" sqref="F4:F36"><formula1>'지출항목_목록'!$A$2:$A$${majEndRow}</formula1></dataValidation>
-    <dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" sqref="G4:G36"><formula1>'지출항목_목록'!$B$2:$B$${minEndRow}</formula1></dataValidation>
+    <dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" sqref="G4:G36"><formula1>${subDvFormula}</formula1></dataValidation>
   </dataValidations>
 </worksheet>`;
       const entries = [
@@ -8504,7 +8521,7 @@
     }
 
 
-    const APP_VERSION = "v9.45";
+    const APP_VERSION = "v9.46";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
       "<strong>카드 엑셀 양식 지출항목·카드 드롭다운 추가</strong>: 카드이용내역 엑셀 양식에서 가계부에 설정한 카드명·지출 대항목·소항목을 드롭다운 목록으로 바로 선택할 수 있습니다.",
