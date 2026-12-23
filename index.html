@@ -782,7 +782,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.41</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.42</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -3251,6 +3251,24 @@
             </div>
           </form>
 
+          <div id="card-excel-upload-box" style="margin-bottom:12px; padding:10px 12px; border:1px solid #bfdbfe; border-radius:8px; background:#eff6ff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong style="color:#1e3a8a; font-size:13px;">📥 이전 카드이용내역 엑셀 일괄 업로드 (초기 세팅용)</strong>
+                <div class="muted" style="font-size:12px; margin-top:2px;">가계부 시작 전 전전달·전달 카드 사용내역을 한 번에 올리면 이번 달/다음 달 카드 결제 예상금액이 정확히 계산됩니다.</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <select id="st-card-excel-default" style="height:30px; font-size:12px; max-width:175px;">
+                  <option value="">기본카드: 엑셀 카드명 기준</option>
+                  ${activeCards.filter((c) => (c.source_type || "일반카드") !== "체크카드").map((c) => `<option value="${c.id}">기본카드: ${c.name}</option>`).join("")}
+                </select>
+                <button type="button" id="st-card-excel-tpl-btn" class="btn-secondary" style="font-size:12px;">📥 카드내역 양식(.xlsx) 받기</button>
+                <input type="file" id="st-card-excel-file" accept=".xlsx,.csv" class="hidden" />
+                <button type="button" id="st-card-excel-up-btn" class="btn-lime" style="font-size:12px;">📤 엑셀 일괄 업로드</button>
+              </div>
+            </div>
+          </div>
+
           <div style="margin-bottom:8px; display:flex; gap:10px; align-items:center;">
             <strong style="color:var(--header-blue);">:: 카드 리스트</strong>
             <button type="button" id="st-card-filter-active" class="quick-btn ${ui.settingsActiveFilter ? "active" : ""}">사용중(${activeCards.length})개</button>
@@ -3339,6 +3357,58 @@
         });
         document.getElementById("st-card-filter-inactive").addEventListener("click", () => {
           ui.settingsActiveFilter = false; renderSettings();
+        });
+        document.getElementById("st-card-excel-tpl-btn")?.addEventListener("click", () => {
+          const bytes = buildStyledCardXlsxBytes();
+          const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "카드이용내역_일괄업로드_양식.xlsx";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+        document.getElementById("st-card-excel-up-btn")?.addEventListener("click", () => {
+          const f = document.getElementById("st-card-excel-file");
+          if (f) { f.value = ""; f.click(); }
+        });
+        document.getElementById("st-card-excel-file")?.addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const defCardId = document.getElementById("st-card-excel-default")?.value || "";
+            const isCsv = /\.csv$/i.test(file.name);
+            const sheets = isCsv
+              ? [{ sheetName: "CSV", rows: parseCsvTextToRows(await file.text()) }]
+              : await parseXlsxFileToSheets(file);
+            const { records, skippedDup, skippedNoCard } = extractCardUseRecordsFromSheets(sheets, defCardId);
+            if (records.length === 0) {
+              const reasons = [];
+              if (skippedDup > 0) reasons.push(`중복 ${skippedDup}건`);
+              if (skippedNoCard > 0) reasons.push(`카드 미매칭 ${skippedNoCard}건 (카드를 먼저 등록하거나 기본카드를 선택하세요)`);
+              alert(`등록할 유효한 카드 이용내역이 없습니다.${reasons.length ? "\n(" + reasons.join(", ") + ")" : "\n양식 열(사용일, 카드명, 사용내용, 금액)을 확인해 주세요."}`);
+              return;
+            }
+            const totalAmt = records.reduce((s, r) => s + r.amount, 0);
+            const byCard = {};
+            for (const r of records) byCard[r.card_raw || "미지정"] = (byCard[r.card_raw || "미지정"] || 0) + 1;
+            const summaryTxt = Object.entries(byCard).map(([k, v]) => `${k} ${v}건`).join(", ");
+            const skipNotes = [];
+            if (skippedDup > 0) skipNotes.push(`중복 제외 ${skippedDup}건`);
+            if (skippedNoCard > 0) skipNotes.push(`카드 미매칭 제외 ${skippedNoCard}건`);
+            const msg = `총 ${records.length}건 (합계 ${fmtKrw(totalAmt)})을 카드사용 내역에 일괄 등록할까요?\n[${summaryTxt}]${skipNotes.length ? `\n※ ${skipNotes.join(", ")}` : ""}`;
+            if (!confirm(msg)) return;
+            for (const r of records) {
+              dbState.transactions.push({ id: newId("tx"), ...r });
+            }
+            await saveState();
+            renderCurrentView();
+            alert(`${records.length}건의 카드 이용내역이 등록되었습니다.\n달력 및 [카드결제] 메뉴에서 청구 예정 금액을 확인해 보세요.`);
+          } catch (err) {
+            alert("엑셀 파일 읽기 실패: " + (err && err.message ? err.message : err));
+          }
         });
 
         box.querySelectorAll(".btn-edit-card").forEach((btn) => {
@@ -4529,6 +4599,281 @@
       let pos = 0;
       for (const a of parts) { out.set(a, pos); pos += a.length; }
       for (const a of central) { out.set(a, pos); pos += a.length; }
+      out.set(eocd, pos);
+      return out;
+    }
+
+    function extractCardUseRecordsFromSheets(sheets, defaultCardId) {
+      const records = [];
+      let skippedDup = 0;
+      let skippedNoCard = 0;
+      const cards = dbState.cards || [];
+      const normCardName = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+      const resolveCard = (rawName) => {
+        const clean = String(rawName || "").trim();
+        if (clean) {
+          const nc = normCardName(clean);
+          let found = cards.find((c) => c.name === clean)
+            || cards.find((c) => normCardName(c.name) === nc)
+            || cards.find((c) => normCardName(c.name).includes(nc) || nc.includes(normCardName(c.name)));
+          if (found) return found;
+        }
+        if (defaultCardId) return cards.find((c) => c.id === defaultCardId) || null;
+        return null;
+      };
+      const memoCatMap = {};
+      for (const tx of dbState.transactions || []) {
+        if ((tx.type === "카드사용" || tx.type === "지출작성") && tx.memo && tx.major_category) {
+          memoCatMap[String(tx.memo).trim()] = { major: tx.major_category, minor: tx.minor_category || "일반지출" };
+        }
+      }
+      const existingKeys = new Set(
+        (dbState.transactions || [])
+          .filter((t) => t.type === "카드사용")
+          .map((t) => `${t.date || ""}|${Number(t.amount || 0)}|${t.card_id || t.card_raw || ""}|${String(t.memo || "").trim()}`)
+      );
+
+      for (const { rows } of sheets) {
+        if (!rows || rows.length === 0) continue;
+        let hdrIdx = -1;
+        let colMap = { date: 0, card: 1, memo: 2, amount: 3, inst: 4, major: 5, minor: 6 };
+        for (let i = 0; i < Math.min(rows.length, 15); i++) {
+          const r = rows[i].map((c) => String(c || "").replace(/\s+/g, ""));
+          const dIdx = r.findIndex((c) => /^(사용일|이용일|날짜|거래일|승인일)/.test(c));
+          const aIdx = r.findIndex((c) => /^(금액|이용금액|결제금액|승인금액)/.test(c));
+          if (dIdx >= 0 && aIdx >= 0) {
+            hdrIdx = i;
+            const cIdx = r.findIndex((c) => /^(카드명|카드|결제카드)/.test(c));
+            const mIdx = r.findIndex((c) => /^(사용내용|내용|가맹점|적요|내역)/.test(c));
+            const iIdx = r.findIndex((c) => /^(할부|할부개월)/.test(c));
+            const majIdx = r.findIndex((c) => /^(대항목|항목|분류)/.test(c));
+            const minIdx = r.findIndex((c) => /^(소항목|세부항목)/.test(c));
+            colMap = { date: dIdx, card: cIdx, memo: mIdx, amount: aIdx, inst: iIdx, major: majIdx, minor: minIdx };
+            break;
+          }
+        }
+        const startRow = hdrIdx >= 0 ? hdrIdx + 1 : 0;
+        for (let i = startRow; i < rows.length; i++) {
+          const row = rows[i];
+          if (!row || row.every((x) => !String(x || "").trim())) continue;
+          const joined = row.join(" ");
+          if (/^(※|안내|합계|총계|소계)/.test(String(row[0] || "").trim()) || /총\s*합계|합\s*계/.test(joined)) continue;
+          const date = normalizeFeDateCell(row[colMap.date]);
+          const amtRaw = String(row[colMap.amount] || "").replace(/[^0-9\-]/g, "");
+          const amount = amtRaw ? parseInt(amtRaw, 10) : 0;
+          if (!date || !(amount > 0)) continue;
+          const rawCard = colMap.card >= 0 ? String(row[colMap.card] || "").trim() : "";
+          const matchedCard = resolveCard(rawCard);
+          if (!matchedCard) {
+            skippedNoCard++;
+            continue;
+          }
+          const memo = colMap.memo >= 0 ? String(row[colMap.memo] || "").trim() : "";
+          const instRaw = colMap.inst >= 0 ? String(row[colMap.inst] || "").trim() : "";
+          let inst = 1;
+          if (instRaw && !/일시불/.test(instRaw)) {
+            const num = parseInt(instRaw.replace(/[^0-9]/g, ""), 10);
+            if (num >= 1 && num <= 36) inst = num;
+          }
+          let major = colMap.major >= 0 ? String(row[colMap.major] || "").trim() : "";
+          let minor = colMap.minor >= 0 ? String(row[colMap.minor] || "").trim() : "";
+          if (!major && memo && memoCatMap[memo]) {
+            major = memoCatMap[memo].major;
+            if (!minor) minor = memoCatMap[memo].minor;
+          }
+          if (!major) major = "일반지출";
+          if (!minor) minor = "일반지출";
+          const key = `${date}|${amount}|${matchedCard.id}|${memo}`;
+          if (existingKeys.has(key)) {
+            skippedDup++;
+            continue;
+          }
+          existingKeys.add(key);
+          records.push({
+            date,
+            type: "카드사용",
+            amount,
+            fee: null,
+            principal_amount: null,
+            interest_amount: null,
+            major_category: major,
+            minor_category: minor,
+            installment_months: inst,
+            card_use_kind: "일시불,할부",
+            from_account_id: null,
+            to_account_id: null,
+            card_id: matchedCard.id,
+            account_raw: null,
+            to_account_raw: null,
+            card_raw: matchedCard.name,
+            memo,
+          });
+        }
+      }
+      return { records, skippedDup, skippedNoCard };
+    }
+
+    function buildStyledCardXlsxBytes() {
+      const te = new TextEncoder();
+      const crcTable = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+      const crc32 = (u8) => {
+        let c = 0xffffffff;
+        for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+      };
+      const escXml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+      const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+      const wbXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="카드이용내역_일괄업로드" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+      const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>
+  <fonts count="4">
+    <font><sz val="11"/><name val="맑은 고딕"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font>
+    <font><sz val="10"/><color rgb="FF334155"/><name val="맑은 고딕"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font>
+  </fonts>
+  <fills count="5">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF2563EB"/></patternFill></fill>
+  </fills>
+  <borders count="4">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="medium"><color rgb="FF1E293B"/></left><right style="medium"><color rgb="FF1E293B"/></right><top style="medium"><color rgb="FF1E293B"/></top><bottom style="medium"><color rgb="FF1E293B"/></bottom></border>
+    <border><left style="thin"><color rgb="FF334155"/></left><right style="thin"><color rgb="FF334155"/></right><top style="medium"><color rgb="FF1E293B"/></top><bottom style="medium"><color rgb="FF1E293B"/></bottom></border>
+    <border><left style="thin"><color rgb="FF64748B"/></left><right style="thin"><color rgb="FF64748B"/></right><top style="thin"><color rgb="FF64748B"/></top><bottom style="thin"><color rgb="FF64748B"/></bottom></border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="3" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+      const cols = ["A", "B", "C", "D", "E", "F", "G"];
+      const sCell = (ref, val, style) => `<c r="${ref}" s="${style}" t="inlineStr"><is><t>${escXml(val)}</t></is></c>`;
+      const nCell = (ref, num, style) => `<c r="${ref}" s="${style}"><v>${num}</v></c>`;
+      const eCell = (ref, style) => `<c r="${ref}" s="${style}"/>`;
+      const creditCards = (dbState.cards || []).filter((c) => c.active !== false && (c.source_type || "일반카드") !== "체크카드");
+      const c1 = creditCards[0] ? creditCards[0].name : "신한카드";
+      const c2 = creditCards[1] ? creditCards[1].name : c1;
+      const rowsXml = [];
+      rowsXml.push(`<row r="1" ht="30" customHeight="1">${sCell("A1", "내맘대로 전문가계부 · 이전 카드이용내역 일괄 업로드 양식", 1)}${cols.slice(1).map((c) => eCell(c + "1", 1)).join("")}</row>`);
+      rowsXml.push(`<row r="2" ht="22" customHeight="1">${sCell("A2", "※ 일시불은 할부개월을 1(또는 빈칸)로, 대·소항목을 비우면 '일반지출'로 자동 등록됩니다.", 2)}${cols.slice(1).map((c) => eCell(c + "2", 2)).join("")}</row>`);
+      const hdrs = ["사용일", "카드명", "사용내용", "금액", "할부개월", "대항목", "소항목"];
+      rowsXml.push(`<row r="3" ht="26" customHeight="1">${hdrs.map((h, i) => sCell(cols[i] + "3", h, 3)).join("")}</row>`);
+      const samples = [
+        ["2026-11-15", c1, "이마트 트레이더스", 125000, 1, "생활비", "마트/생필품"],
+        ["2026-11-22", c1, "스타벅스", 9500, 1, "식비", "카페/간식"],
+        ["2026-12-03", c2, "가전제품 할부", 360000, 3, "가구/가전제품", "일반지출"],
+      ];
+      samples.forEach((sr, idx) => {
+        const rn = 4 + idx;
+        rowsXml.push(`<row r="${rn}" ht="22" customHeight="1">${sCell("A"+rn, sr[0], 4)}${sCell("B"+rn, sr[1], 4)}${sCell("C"+rn, sr[2], 5)}${nCell("D"+rn, sr[3], 6)}${nCell("E"+rn, sr[4], 4)}${sCell("F"+rn, sr[5], 4)}${sCell("G"+rn, sr[6], 4)}</row>`);
+      });
+      const emptyStart = 4 + samples.length;
+      for (let rn = emptyStart; rn < emptyStart + 30; rn++) {
+        rowsXml.push(`<row r="${rn}" ht="21" customHeight="1">${eCell("A"+rn,4)}${eCell("B"+rn,4)}${eCell("C"+rn,5)}${eCell("D"+rn,6)}${eCell("E"+rn,4)}${eCell("F"+rn,4)}${eCell("G"+rn,4)}</row>`);
+      }
+      const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <cols>
+    <col min="1" max="1" width="14" customWidth="1"/>
+    <col min="2" max="2" width="18" customWidth="1"/>
+    <col min="3" max="3" width="28" customWidth="1"/>
+    <col min="4" max="4" width="15" customWidth="1"/>
+    <col min="5" max="5" width="11" customWidth="1"/>
+    <col min="6" max="6" width="16" customWidth="1"/>
+    <col min="7" max="7" width="16" customWidth="1"/>
+  </cols>
+  <sheetData>${rowsXml.join("")}</sheetData>
+  <mergeCells count="2"><mergeCell ref="A1:G1"/><mergeCell ref="A2:G2"/></mergeCells>
+</worksheet>`;
+      const entries = [
+        ["[Content_Types].xml", te.encode(contentTypes)],
+        ["_rels/.rels", te.encode(rootRels)],
+        ["xl/workbook.xml", te.encode(wbXml)],
+        ["xl/_rels/workbook.xml.rels", te.encode(wbRels)],
+        ["xl/styles.xml", te.encode(stylesXml)],
+        ["xl/worksheets/sheet1.xml", te.encode(sheetXml)],
+      ];
+      const parts = [], central = [];
+      let offset = 0;
+      for (const [name, data] of entries) {
+        const nb = te.encode(name);
+        const crc = crc32(data);
+        const lfh = new Uint8Array(30 + nb.length);
+        const lv = new DataView(lfh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nb.length, true);
+        lfh.set(nb, 30);
+        parts.push(lfh, data);
+        const cdh = new Uint8Array(46 + nb.length);
+        const cv = new DataView(cdh.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nb.length, true);
+        cv.setUint32(42, offset, true);
+        cdh.set(nb, 46);
+        central.push(cdh);
+        offset += lfh.length + data.length;
+      }
+      const cdLen = central.reduce((s, a) => s + a.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cdLen, true);
+      ev.setUint32(16, offset, true);
+      const out = new Uint8Array(offset + cdLen + 22);
+      let pos = 0;
+      for (const p of parts) { out.set(p, pos); pos += p.length; }
+      for (const c of central) { out.set(c, pos); pos += c.length; }
       out.set(eocd, pos);
       return out;
     }
@@ -8118,9 +8463,10 @@
     }
 
 
-    const APP_VERSION = "v9.41";
+    const APP_VERSION = "v9.42";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
+      "<strong>이전 카드이용내역 엑셀 일괄 업로드</strong>: 통장/카드설정 → 신용카드 설정에서 전전달·전달 카드 이용내역을 .xlsx/.csv로 한 번에 업로드해 정확한 결제 예정금액을 계산할 수 있습니다.",
       "<strong>경조사 엑셀 양식 기본 예시 9종 추가</strong>: 모친상·부친상·장모상·장인상·빙모상·빙부상·결혼식·아들 결혼식·딸 결혼식 기본 예시를 양식에 수록했습니다.",
       "<strong>경조사통계 엑셀 양식(.xlsx) 업그레이드</strong>: 굵은 테두리·컬러 헤더·열 너비·천단위 쉼표 서식이 적용된 정식 .xlsx 양식을 다운로드할 수 있습니다.",
       "<strong>경조사통계 엑셀 일괄 업로드</strong>: .xlsx / .csv 파일을 업로드해 과거 경조사 내역을 한 번에 등록하고 샘플 양식을 받을 수 있습니다.",
