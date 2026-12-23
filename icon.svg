@@ -13,7 +13,8 @@
     <rect width="512" height="512" fill="#ffffff"/>
     <rect width="512" height="176" fill="url(#bgGrad)"/>
     <text x="256" y="120" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="68" font-weight="800" fill="#ffffff">전문가계부</text>
-    <text x="256" y="360" text-anchor="middle" font-family="'Pretendard', sans-serif" font-size="184" font-weight="800" fill="#1e293b">₩</text>
+    <path d="M 150 236 L 196 362 L 256 250 L 316 362 L 362 236" fill="none" stroke="#1e293b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="132" y1="298" x2="380" y2="298" stroke="#1e293b" stroke-width="18" stroke-linecap="round"/>
     <rect x="108" y="402" width="296" height="30" rx="15" fill="#10b981"/>
   </g>
   <path d="M 108,2 L 404,2 Q 510,2 510,108 L 510,404 Q 510,510 404,510 L 2,510 L 2,108 Q 2,2 108,2 Z" fill="none" stroke="rgba(30,41,59,0.2)" stroke-width="4"/>
