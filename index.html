@@ -782,7 +782,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.46</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.48</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -3161,6 +3161,10 @@
         ].map(([v, lbl]) => `<option value="${v}" ${Number(selVal) === v ? "selected" : ""}>${lbl}</option>`).join("");
 
         const payDayOpts = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}일</option>`).join("");
+        const dayNumOpts = (selVal) => Array.from({ length: 31 }, (_, i) => {
+          const d = i + 1;
+          return `<option value="${d}" ${Number(selVal) === d ? "selected" : ""}>${d}</option>`;
+        }).join("");
         const presetIssuers = ["BC카드", "KB국민카드", "NH농협카드", "신한카드", "삼성카드", "현대카드", "롯데카드", "하나카드", "우리카드", "씨티카드"];
         const formatMonthLabel = (off) => (off === -2 ? "전전월" : off === -1 ? "전월" : "당월");
 
@@ -3222,16 +3226,16 @@
                     <div>
                       * 일시불/할부 :
                       <select id="st-card-gen-sm">${monthOffsetOpts(-1)}</select>
-                      <input type="number" id="st-card-gen-sd" min="1" max="31" value="1" style="width:54px; text-align:right;" /> 일 ~
+                      <select id="st-card-gen-sd" style="width:58px;">${dayNumOpts(1)}</select> 일 ~
                       <select id="st-card-gen-em">${monthOffsetOpts(-1)}</select>
-                      <input type="number" id="st-card-gen-ed" min="1" max="31" value="31" style="width:54px; text-align:right;" /> 일
+                      <select id="st-card-gen-ed" style="width:58px;">${dayNumOpts(31)}</select> 일
                     </div>
                     <div>
                       * 현금서비스 :
                       <select id="st-card-cash-sm">${monthOffsetOpts(-2)}</select>
-                      <input type="number" id="st-card-cash-sd" min="1" max="31" value="15" style="width:54px; text-align:right;" /> 일 ~
+                      <select id="st-card-cash-sd" style="width:58px;">${dayNumOpts(15)}</select> 일 ~
                       <select id="st-card-cash-em">${monthOffsetOpts(-1)}</select>
-                      <input type="number" id="st-card-cash-ed" min="1" max="31" value="14" style="width:54px; text-align:right;" /> 일
+                      <select id="st-card-cash-ed" style="width:58px;">${dayNumOpts(14)}</select> 일
                     </div>
                     <div class="muted" style="margin-top:6px; padding:6px 10px; background:var(--surface-soft); border:1px solid var(--border); border-radius:6px; line-height:1.55;">
                       <strong>※ 사용기간 설정 안내</strong><br/>
@@ -8521,7 +8525,7 @@
     }
 
 
-    const APP_VERSION = "v9.46";
+    const APP_VERSION = "v9.48";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
       "<strong>카드 엑셀 양식 지출항목·카드 드롭다운 추가</strong>: 카드이용내역 엑셀 양식에서 가계부에 설정한 카드명·지출 대항목·소항목을 드롭다운 목록으로 바로 선택할 수 있습니다.",
