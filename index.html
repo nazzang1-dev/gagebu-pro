@@ -700,6 +700,8 @@
       #main-bottom-card-box { overflow-x: hidden !important; }
       #main-bottom-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
       #main-bottom-content { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; }
+      #entry-modal .modal-content { overflow-x: hidden !important; }
+      #entry-modal-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
       .data-table th, .data-table td { padding: 4px 5px; font-size: 11px; white-space: nowrap; }
       .modal { align-items: flex-start; padding: 98px 0 68px; }
       .modal-content, .modal-content.wide { width: 96vw; max-width: 96vw; max-height: calc(100vh - 172px); padding: 12px 12px 44px; overflow-y: auto; }
@@ -787,7 +789,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.55</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.56</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -1367,12 +1369,14 @@
       </form>
       <div id="tx-form-msg" class="muted" style="margin-top:6px;"></div>
       <h4 id="entry-day-list-title" style="margin:12px 0 4px;">해당 날짜 내역</h4>
-      <table class="data-table">
-        <thead id="entry-day-thead">
-          <tr><th>날짜</th><th>유형</th><th>계좌/카드</th><th>내용</th><th class="num">금액</th><th>삭제</th></tr>
-        </thead>
-        <tbody id="entry-day-tbody"></tbody>
-      </table>
+      <div id="entry-table-wrap" style="overflow-x:auto; -webkit-overflow-scrolling:touch; width:100%;">
+        <table class="data-table">
+          <thead id="entry-day-thead">
+            <tr><th>날짜</th><th>유형</th><th>계좌/카드</th><th>내용</th><th class="num">금액</th><th>삭제</th></tr>
+          </thead>
+          <tbody id="entry-day-tbody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -7419,6 +7423,18 @@
           }
         }, { passive: true });
       })();
+      (() => {
+        const eTabs = document.getElementById("entry-modal-tabs");
+        const eWrap = document.getElementById("entry-table-wrap");
+        if (!eTabs || !eWrap) return;
+        eWrap.addEventListener("scroll", () => {
+          const maxWrap = eWrap.scrollWidth - eWrap.clientWidth;
+          const maxTabs = eTabs.scrollWidth - eTabs.clientWidth;
+          if (maxWrap > 0 && maxTabs > 0) {
+            eTabs.scrollLeft = (eWrap.scrollLeft / maxWrap) * maxTabs;
+          }
+        }, { passive: true });
+      })();
       document.getElementById("settings-subtabs").querySelectorAll(".subtab").forEach((b) => {
         b.addEventListener("click", () => {
           document.getElementById("settings-subtabs").querySelectorAll(".subtab").forEach((x) => x.classList.remove("active"));
@@ -8778,7 +8794,7 @@
     }
 
 
-    const APP_VERSION = "v9.55";
+    const APP_VERSION = "v9.56";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
       "<strong>상단 요약 카드 상세보기 추가</strong>: 이번 달 총 출금예정·카드 결제예정·납부 완료 카드를 클릭하면 날짜·항목(카드)명·금액 내역과 합계를 즉시 확인할 수 있습니다.",
