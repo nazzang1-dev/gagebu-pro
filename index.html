@@ -391,6 +391,9 @@
       align-items: end;
     }
     .form-grid label, .form-grid .form-field-box { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #334155; }
+    #tx-form #wrap-installment:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 0; border: 0; background: transparent; }
+    #tx-form #wrap-installment label { min-width: 0; }
+    #tx-form #wrap-installment input { width: 100%; min-width: 0; box-sizing: border-box; }
     input, select {
       padding: 5px 8px;
       border: 1px solid var(--border);
@@ -791,7 +794,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.57</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.58</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -1359,7 +1362,10 @@
             <option value="현금서비스">현금서비스</option>
           </select>
         </label>
-        <label id="wrap-installment">할부개월 <input name="installment_months" type="number" min="1" value="1" /></label>
+        <div id="wrap-installment" class="form-field-box">
+          <label style="margin:0;">할부개월 <input name="installment_months" type="number" min="1" value="1" /></label>
+          <label style="margin:0;">수수료(%) <input name="installment_fee_rate" type="number" min="0" step="0.1" placeholder="0" style="text-align:right;" /></label>
+        </div>
         <label style="position:relative;">내용/메모
           <input name="memo" id="tx-memo-input" autocomplete="off" />
           <div id="tx-memo-suggest" class="memo-suggest-list hidden"></div>
@@ -1835,12 +1841,16 @@
         const range = computeCycleDates(monthStr, genCycle);
         return d >= range.start && d <= range.end ? { seq: 1, totalMonths: 1, amount: hasOv ? Number(tx.billed_overrides[monthStr]) : totalAmt } : null;
       }
+      const feeRate = Math.max(0, Number(tx.installment_fee_rate || 0));
       for (let k = 1; k <= n; k++) {
         const billYm = shiftMonth(monthStr, -(k - 1));
         const range = computeCycleDates(billYm, genCycle);
         if (d >= range.start && d <= range.end) {
           const base = Math.floor(totalAmt / n / 100) * 100;
-          const calcAmt = k === 1 ? totalAmt - base * (n - 1) : base;
+          const principalPart = k === 1 ? totalAmt - base * (n - 1) : base;
+          const remPrincipal = k === 1 ? totalAmt : base * (n - k + 1);
+          const monthlyFee = feeRate > 0 ? Math.round(remPrincipal * (feeRate / 100) / 12) : 0;
+          const calcAmt = principalPart + monthlyFee;
           return { seq: k, totalMonths: n, amount: hasOv ? Number(tx.billed_overrides[monthStr]) : calcAmt };
         }
       }
@@ -2374,6 +2384,9 @@
       f.to_account_id.value = tx.to_account_id || accByName[tx.to_account_raw] || "";
       f.card_id.value = tx.card_id || cardByName[tx.card_raw] || "";
       f.installment_months.value = String(tx.installment_months || 1);
+      if (f.installment_fee_rate) {
+        f.installment_fee_rate.value = Number(tx.installment_fee_rate || 0) > 0 ? String(tx.installment_fee_rate) : "";
+      }
 
       if (targetType === "지출작성" || targetType === "카드사용") {
         const parsedCat = parseStatCat(tx);
@@ -2426,12 +2439,13 @@
       }
       const isTransfer = ["계좌이체", "적금납입", "보험납입", "대출상환"].includes(txType);
       const isIncome = txType === "수입작성";
+      const isCardType = txType === "카드사용";
       const accMap = Object.fromEntries(dbState.accounts.map((a) => [a.id, a.name]));
       const thead = document.getElementById("entry-day-thead");
       if (thead) {
         thead.innerHTML = isTransfer
           ? `<tr><th>날짜</th><th>출금계좌(-)</th><th>입금계좌(+)</th><th>사용내용</th>${showLoanCols ? '<th class="num">월상환액</th><th class="num">대출이자</th>' : `<th class="num">금액</th>${showTransferFee ? '<th class="num">수수료</th>' : ""}`}<th>수정/삭제</th></tr>`
-          : `<tr><th>날짜</th><th>유형</th><th>계좌/카드</th><th>대항목</th>${isIncome ? "" : "<th>소항목</th>"}<th>내용</th><th class="num">금액</th><th>수정/삭제</th></tr>`;
+          : `<tr><th>날짜</th><th>유형</th><th>계좌/카드</th><th>대항목</th>${isIncome ? "" : "<th>소항목</th>"}<th>내용</th><th class="num">금액</th>${isCardType ? "<th>할부</th><th>수수료</th>" : ""}<th>수정/삭제</th></tr>`;
       }
       const tbody = document.getElementById("entry-day-tbody");
       tbody.innerHTML = items.map((t) => {
@@ -2464,14 +2478,18 @@
         if (t.type === "카드사용" && t.card_use_kind === "현금서비스") {
           accOrCardLabel = `${t.card_raw || "-"} (현금서비스→${toAcc})`;
         }
+        const instCells = isCardType
+          ? `<td style="text-align:center;">${Math.max(1, Number(t.installment_months || 1))}</td><td style="text-align:center;">${Number(t.installment_fee_rate || 0) > 0 ? `${Number(t.installment_fee_rate)}%` : "%"}</td>`
+          : "";
         return `
           <tr>
             <td>${t.date}</td><td>${t.type}</td><td>${accOrCardLabel}</td><td>${catInfo.maj}</td>${isIncome ? "" : `<td>${catInfo.min}</td>`}
             <td>${contentText}</td>
             <td class="num">${fmtKrw(t.amount)}</td>
+            ${instCells}
             <td style="white-space:nowrap;">${actionBtns}</td>
           </tr>`;
-      }).join("") || `<tr><td colspan="${isTransfer ? ((showTransferFee || showLoanCols) ? 7 : 6) : (isIncome ? 7 : 8)}" style="text-align:center;">등록된 내역이 없습니다.</td></tr>`;
+      }).join("") || `<tr><td colspan="${isTransfer ? ((showTransferFee || showLoanCols) ? 7 : 6) : (isCardType ? 10 : (isIncome ? 7 : 8))}" style="text-align:center;">등록된 내역이 없습니다.</td></tr>`;
       tbody.querySelectorAll(".btn-edit-tx").forEach((btn) => {
         btn.addEventListener("click", () => {
           const tx = dbState.transactions.find((x) => x.id === btn.dataset.id);
@@ -7944,6 +7962,7 @@
           major_category: isExpenseCat ? (f.major_category.value || "일반지출") : (isIncome ? (document.getElementById("tx-income-cat").value || "일반수입") : (loanIntCat ? loanIntCat.major : null)),
           minor_category: isExpenseCat ? (f.minor_category.value || "일반지출") : (loanIntCat ? loanIntCat.minor : null),
           installment_months: isCard ? Math.max(1, Number(f.installment_months.value || 1)) : 1,
+          installment_fee_rate: isCard ? Math.max(0, Number(f.installment_fee_rate?.value || 0)) : 0,
           card_use_kind: cardUseKind,
           from_account_id: isCard ? null : (f.from_account_id.value || null),
           to_account_id: resolvedToAccId,
@@ -8829,7 +8848,7 @@
     }
 
 
-    const APP_VERSION = "v9.57";
+    const APP_VERSION = "v9.58";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
       "<strong>상단 요약 카드 상세보기 추가</strong>: 이번 달 총 출금예정·카드 결제예정·납부 완료 카드를 클릭하면 날짜·항목(카드)명·금액 내역과 합계를 즉시 확인할 수 있습니다.",
