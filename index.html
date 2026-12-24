@@ -697,6 +697,9 @@
       .cal-quick button { padding: 0 1px; font-size: 11px; line-height: 1.1; }
       .cal-item { font-size: 9px; line-height: 1.15; }
       .card-box { padding: 10px 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      #main-bottom-card-box { overflow-x: hidden !important; }
+      #main-bottom-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      #main-bottom-content { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; }
       .data-table th, .data-table td { padding: 4px 5px; font-size: 11px; white-space: nowrap; }
       .modal { align-items: flex-start; padding: 98px 0 68px; }
       .modal-content, .modal-content.wide { width: 96vw; max-width: 96vw; max-height: calc(100vh - 172px); padding: 12px 12px 44px; overflow-y: auto; }
@@ -784,7 +787,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.54</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.55</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -857,7 +860,7 @@
         </div>
 
         <!-- 달력 하단 5개 현황 탭 -->
-        <div class="card-box">
+        <div class="card-box" id="main-bottom-card-box">
           <div class="subtabs" id="main-bottom-tabs">
             <button class="subtab active" data-btab="status" type="button">가계현황</button>
             <button class="subtab" data-btab="expense" type="button">지출현황</button>
@@ -7404,6 +7407,18 @@
           renderMainBottomTab();
         });
       });
+      (() => {
+        const tabsEl = document.getElementById("main-bottom-tabs");
+        const contentEl = document.getElementById("main-bottom-content");
+        if (!tabsEl || !contentEl) return;
+        contentEl.addEventListener("scroll", () => {
+          const maxContent = contentEl.scrollWidth - contentEl.clientWidth;
+          const maxTabs = tabsEl.scrollWidth - tabsEl.clientWidth;
+          if (maxContent > 0 && maxTabs > 0) {
+            tabsEl.scrollLeft = (contentEl.scrollLeft / maxContent) * maxTabs;
+          }
+        }, { passive: true });
+      })();
       document.getElementById("settings-subtabs").querySelectorAll(".subtab").forEach((b) => {
         b.addEventListener("click", () => {
           document.getElementById("settings-subtabs").querySelectorAll(".subtab").forEach((x) => x.classList.remove("active"));
@@ -8763,7 +8778,7 @@
     }
 
 
-    const APP_VERSION = "v9.54";
+    const APP_VERSION = "v9.55";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
       "<strong>상단 요약 카드 상세보기 추가</strong>: 이번 달 총 출금예정·카드 결제예정·납부 완료 카드를 클릭하면 날짜·항목(카드)명·금액 내역과 합계를 즉시 확인할 수 있습니다.",
