@@ -784,7 +784,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.52</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.53</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -1821,17 +1821,18 @@
       const d = tx.date || "";
       if (!d) return null;
       const totalAmt = Number(tx.amount || 0);
+      const hasOv = tx.billed_overrides && Object.prototype.hasOwnProperty.call(tx.billed_overrides, monthStr) && tx.billed_overrides[monthStr] != null;
       if (n === 1) {
         const range = computeCycleDates(monthStr, genCycle);
-        return d >= range.start && d <= range.end ? { seq: 1, totalMonths: 1, amount: totalAmt } : null;
+        return d >= range.start && d <= range.end ? { seq: 1, totalMonths: 1, amount: hasOv ? Number(tx.billed_overrides[monthStr]) : totalAmt } : null;
       }
       for (let k = 1; k <= n; k++) {
         const billYm = shiftMonth(monthStr, -(k - 1));
         const range = computeCycleDates(billYm, genCycle);
         if (d >= range.start && d <= range.end) {
           const base = Math.floor(totalAmt / n / 100) * 100;
-          const amount = k === 1 ? totalAmt - base * (n - 1) : base;
-          return { seq: k, totalMonths: n, amount };
+          const calcAmt = k === 1 ? totalAmt - base * (n - 1) : base;
+          return { seq: k, totalMonths: n, amount: hasOv ? Number(tx.billed_overrides[monthStr]) : calcAmt };
         }
       }
       return null;
@@ -7463,10 +7464,15 @@
           const inp = tr.querySelector(".cp-amt-input");
           if (chk && chk.checked && inp) {
             const tx = dbState.transactions.find((t) => t.id === chk.dataset.id);
-            if (tx) { tx.amount = parseMoney(inp.value); changed++; }
+            if (tx) {
+              tx.billed_overrides = tx.billed_overrides || {};
+              tx.billed_overrides[ui.month] = parseMoney(inp.value);
+              changed++;
+            }
           }
         });
-        if (changed > 0) { await saveState(); renderCardPay(); alert(`${changed}건의 금액이 수정되었습니다.`); }
+        if (changed > 0) { await saveState(); renderCardPay(); alert(`${changed}건의 해당 월 카드 결제금액이 수정되었습니다.`); }
+        else { alert("수정할 항목의 체크박스를 먼저 선택하세요."); }
       });
       document.getElementById("cp-move-month-btn").addEventListener("click", async () => {
         const ty = document.getElementById("cp-move-year").value;
@@ -8743,9 +8749,10 @@
     }
 
 
-    const APP_VERSION = "v9.52";
+    const APP_VERSION = "v9.53";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
+      "<strong>카드결제 청구금액 개별 수정 개선</strong>: 카드결제에서 할부·청구할인 등으로 금액을 수정할 때 최초 사용금액을 변경하지 않고 해당 월 카드 결제금액만 정확히 수정되도록 개선했습니다.",
       "<strong>상단 요약 카드 상세보기 추가</strong>: 이번 달 총 출금예정·카드 결제예정·납부 완료 카드를 클릭하면 날짜·항목(카드)명·금액 내역과 합계를 즉시 확인할 수 있습니다.",
       "<strong>모바일 항목선택·추가 모달 개선</strong>: 스마트폰에서도 대·소항목과 [+] 버튼이 한 줄에 균등 배치되며, 항목 추가 시 입력 박스와 안내 문구가 표시됩니다.",
       "<strong>지출작성·카드사용 대·소항목 직접 추가</strong>: 입력 화면의 대·소항목 옆 [+] 버튼으로 새 항목을 바로 추가하면 가계부설정(지출항목설정)에도 자동 등록됩니다.",
