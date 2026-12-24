@@ -1373,6 +1373,19 @@
     </div>
   </div>
 
+  <div id="inline-cat-modal" class="modal hidden" style="z-index:2100; align-items:center; padding:16px;">
+    <div class="modal-content" style="max-width:360px; width:92%; padding:18px 18px 16px;">
+      <h3 id="inline-cat-title" style="margin:0 0 6px; font-size:16px; color:#0f172a;">새 지출 항목 추가</h3>
+      <p id="inline-cat-desc" class="muted" style="margin:0 0 12px; font-size:12.5px; line-height:1.45;"></p>
+      <input id="inline-cat-input" type="text" placeholder="항목명 입력" autocomplete="off"
+        style="width:100%; box-sizing:border-box; padding:10px 12px; font-size:15px; border:2px solid #2563eb; border-radius:8px; background:#ffffff; color:#0f172a; outline:none;" />
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" id="inline-cat-cancel" class="btn-secondary" style="padding:7px 14px; font-size:13px;">취소</button>
+        <button type="button" id="inline-cat-ok" class="btn-primary" style="padding:7px 16px; font-size:13px;">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 회계용 계산기 플로팅 창 (드래그 이동 가능) -->
   <div id="calc-modal" class="calc-floating hidden" role="dialog" aria-label="회계용 계산기">
     <div id="calc-drag-handle" class="calc-drag-header" title="드래그하여 창 이동">
@@ -7643,8 +7656,48 @@
         document.getElementById("tx-form-msg").textContent = "";
       });
       document.getElementById("tx-major-cat").addEventListener("change", syncTxMinorCategories);
+      function openInlineCategoryPrompt({ title, desc, placeholder = "항목명 입력" }) {
+        return new Promise((resolve) => {
+          const modal = document.getElementById("inline-cat-modal");
+          const titleEl = document.getElementById("inline-cat-title");
+          const descEl = document.getElementById("inline-cat-desc");
+          const inp = document.getElementById("inline-cat-input");
+          const okBtn = document.getElementById("inline-cat-ok");
+          const cancelBtn = document.getElementById("inline-cat-cancel");
+          titleEl.textContent = title;
+          descEl.textContent = desc;
+          inp.placeholder = placeholder;
+          inp.value = "";
+          modal.classList.remove("hidden");
+          setTimeout(() => inp.focus(), 50);
+
+          const cleanup = (val) => {
+            modal.classList.add("hidden");
+            okBtn.removeEventListener("click", onOk);
+            cancelBtn.removeEventListener("click", onCancel);
+            inp.removeEventListener("keydown", onKey);
+            modal.removeEventListener("click", onBackdrop);
+            resolve(val);
+          };
+          const onOk = () => cleanup(inp.value);
+          const onCancel = () => cleanup(null);
+          const onKey = (e) => {
+            if (e.key === "Enter") { e.preventDefault(); onOk(); }
+            else if (e.key === "Escape") { e.preventDefault(); onCancel(); }
+          };
+          const onBackdrop = (e) => { if (e.target === modal) onCancel(); };
+          okBtn.addEventListener("click", onOk);
+          cancelBtn.addEventListener("click", onCancel);
+          inp.addEventListener("keydown", onKey);
+          modal.addEventListener("click", onBackdrop);
+        });
+      }
       document.getElementById("tx-major-add-btn")?.addEventListener("click", async () => {
-        const input = prompt("새로 추가할 지출 대항목명을 입력하세요.\n(가계부설정 → 지출항목설정에도 자동 추가됩니다)");
+        const input = await openInlineCategoryPrompt({
+          title: "새 지출 대항목 추가",
+          desc: "추가할 대항목명을 입력하세요. (가계부설정 → 지출항목설정에도 자동 추가됩니다)",
+          placeholder: "항목명 입력 (예: 반려동물, 취미)",
+        });
         if (!input || !input.trim()) return;
         const added = await addInlineExpenseMajorCategory(input);
         if (added) {
@@ -7659,7 +7712,11 @@
           alert("소항목을 추가할 대항목을 먼저 선택하거나 대항목 옆 [+] 버튼으로 추가해 주세요.");
           return;
         }
-        const input = prompt(`[${majObj.name}] 대항목에 추가할 소항목명을 입력하세요.\n(가계부설정 → 지출항목설정에도 자동 추가됩니다)`);
+        const input = await openInlineCategoryPrompt({
+          title: `[${majObj.name}] 소항목 추가`,
+          desc: "추가할 소항목명을 입력하세요. (가계부설정 → 지출항목설정에도 자동 추가됩니다)",
+          placeholder: "항목명 입력",
+        });
         if (!input || !input.trim()) return;
         const added = await addInlineExpenseMinorCategory(input);
         if (added) {
