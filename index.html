@@ -784,7 +784,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.53</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.54</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -3073,6 +3073,16 @@
       if (!cur) {
         document.getElementById("cp-uses-tbody").innerHTML = '<tr><td colspan="7">등록된 카드가 없습니다.</td></tr>';
         return;
+      }
+      const payKey = `${ui.month}_${cur.card.id}`;
+      if (renderCardPay._lastKey !== payKey) {
+        ["cp-annual-fee", "cp-late-int", "cp-fee", "cp-discount"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "0";
+        });
+        const chkHead = document.getElementById("cp-chk-head");
+        if (chkHead) chkHead.checked = false;
+        renderCardPay._lastKey = payKey;
       }
 
       document.getElementById("cp-pay-day").textContent = `${cur.card.payment_day || "-"}일`;
@@ -7522,6 +7532,10 @@
           occ.paid_date = payDate;
         }
         await saveState();
+        ["cp-annual-fee", "cp-late-int", "cp-fee", "cp-discount"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "0";
+        });
         alert(`카드결제 ${fmtKrw(totalPay)}이 확정되었습니다.`);
         renderCardPay();
       });
@@ -8749,9 +8763,10 @@
     }
 
 
-    const APP_VERSION = "v9.53";
+    const APP_VERSION = "v9.54";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
+      "<strong>카드결제 전환 시 결제하기 입력란 초기화</strong>: 다른 카드로 전환하거나 결제를 완료하면 연회비·연체이자·수수료·할인액 입력란이 0으로 자동 초기화됩니다.",
       "<strong>카드결제 청구금액 개별 수정 개선</strong>: 카드결제에서 할부·청구할인 등으로 금액을 수정할 때 최초 사용금액을 변경하지 않고 해당 월 카드 결제금액만 정확히 수정되도록 개선했습니다.",
       "<strong>상단 요약 카드 상세보기 추가</strong>: 이번 달 총 출금예정·카드 결제예정·납부 완료 카드를 클릭하면 날짜·항목(카드)명·금액 내역과 합계를 즉시 확인할 수 있습니다.",
       "<strong>모바일 항목선택·추가 모달 개선</strong>: 스마트폰에서도 대·소항목과 [+] 버튼이 한 줄에 균등 배치되며, 항목 추가 시 입력 박스와 안내 문구가 표시됩니다.",
