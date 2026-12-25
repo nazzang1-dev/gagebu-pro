@@ -1403,9 +1403,13 @@
         <button type="button" id="accounts-plan-close" class="btn-secondary" style="padding:4px 12px; font-size:12px;">닫기(X)</button>
       </div>
       <div class="card-box" style="margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <h2 id="ap-period-title" style="margin:0; font-size:15px;">통장별 출금예정 · 가용잔액 · 부족액 (<span id="ap-month-label"></span> · 당월 1일~말일, 이월 없음)</h2>
-          <span class="muted">* 가용잔액 미입력 시 현재 장부잔액이 자동 반영됩니다.</span>
+        <div style="margin-bottom:8px;">
+          <h2 id="ap-period-title" style="margin:0 0 8px 0; font-size:15px;">통장별 출금예정 · 가용잔액 · 부족액 (<span id="ap-month-label"></span> · 당월 1일~말일, 이월 없음)</h2>
+          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:12px; line-height:1.55; color:var(--muted);">
+            <div>• <strong>가용잔액(수정가능)</strong>을 수정해도 <strong>통장설정의 시작잔액이나 현재 장부잔액은 변경되지 않습니다.</strong></div>
+            <div>• 비상금·적금용 등을 제외하고 이번 달 출금에 실제로 쓸 수 있는 금액 기준으로 부족예상금액을 미리 계산해 볼 때 사용합니다.</div>
+            <div>• 입력칸을 모두 지워 <strong>빈 칸</strong>으로 두면 <strong>현재 장부잔액이 자동으로 반영</strong>됩니다.</div>
+          </div>
         </div>
         <div style="overflow-x:auto;">
           <table class="data-table">
