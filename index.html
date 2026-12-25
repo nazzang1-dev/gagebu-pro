@@ -7216,10 +7216,13 @@
             const typeRank = tx.type === curType ? 2 : (txIsIncome === isCurIncome && (tx.type === "지출작성" || tx.type === "카드사용") ? 1 : 0);
             const dt = tx.date || "";
             if (typeRank > prev.catTypeMatch || (typeRank === prev.catTypeMatch && dt >= prev.catDate)) {
+              const rawMaj = (tx.major_category || "").trim();
+              const rawMin = (tx.minor_category || "").trim();
+              const catMatch = rawMaj.match(/^대:(.+?)\s+소:(.+)$/);
               prev.catTypeMatch = typeRank;
               prev.catDate = dt;
-              prev.maj = tx.major_category;
-              prev.min = tx.minor_category || "";
+              prev.maj = catMatch ? catMatch[1].trim() : rawMaj;
+              prev.min = catMatch ? (rawMin || catMatch[2].trim()) : rawMin;
             }
           }
           stats.set(m, prev);
@@ -7232,15 +7235,19 @@
 
       const applySuggestedItem = (el) => {
         inp.value = el.dataset.val;
-        const maj = el.dataset.maj || "";
-        const min = el.dataset.min || "";
+        const maj = (el.dataset.maj || "").trim();
+        const min = (el.dataset.min || "").trim();
         const majSel = document.getElementById("tx-major-cat");
         const minSel = document.getElementById("tx-minor-cat");
-        if (maj && majSel && [...majSel.options].some((o) => o.value === maj)) {
-          majSel.value = maj;
-          if (typeof syncTxMinorCategories === "function") syncTxMinorCategories();
-          if (min && minSel && [...minSel.options].some((o) => o.value === min)) {
-            minSel.value = min;
+        if (maj && majSel) {
+          const majOpt = [...majSel.options].find((o) => o.value.trim() === maj);
+          if (majOpt) {
+            majSel.value = majOpt.value;
+            if (typeof syncTxMinorCategories === "function") syncTxMinorCategories();
+            if (min && minSel) {
+              const minOpt = [...minSel.options].find((o) => o.value.trim() === min);
+              if (minOpt) minSel.value = minOpt.value;
+            }
           }
         }
         listEl.classList.add("hidden");
