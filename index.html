@@ -729,15 +729,15 @@
       #tx-form .memo-hide-btn { width: auto !important; min-width: 26px !important; min-height: 26px !important; padding: 2px 7px !important; }
       #tx-form #memo-restore-hidden { width: auto !important; min-height: 24px !important; padding: 2px 8px !important; }
       .sidebar {
-        position: fixed; top: 0; right: -270px; width: 256px; height: 100vh;
+        position: fixed; top: 0; bottom: calc(52px + env(safe-area-inset-bottom, 0px)); right: -270px; width: 256px; height: auto;
         z-index: 1200; background: #f8fafc; overflow-y: auto;
-        padding: 12px 10px 84px; transition: right 0.2s ease;
+        padding: 12px 10px 18px; transition: right 0.2s ease; border-bottom-left-radius: 14px;
         box-shadow: -4px 0 20px rgba(15,23,42,.22);
       }
       .sidebar.mobile-open { right: 0; }
       #mobile-bottom-nav {
         display: grid; grid-template-columns: repeat(5, 1fr);
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1250;
         background: #ffffff; border-top: 1px solid var(--border);
         padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
         box-shadow: 0 -2px 10px rgba(15,23,42,.08);
