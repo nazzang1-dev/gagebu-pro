@@ -794,7 +794,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.58</span></h1>
+    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.59</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -1364,7 +1364,7 @@
         </label>
         <div id="wrap-installment" class="form-field-box">
           <label style="margin:0;">할부개월 <input name="installment_months" type="number" min="1" value="1" /></label>
-          <label style="margin:0;">수수료(%) <input name="installment_fee_rate" type="number" min="0" step="0.1" placeholder="0" style="text-align:right;" /></label>
+          <label style="margin:0;">수수료(%) <input name="installment_fee_rate" type="number" min="0" step="any" placeholder="0" style="text-align:right;" /></label>
         </div>
         <label style="position:relative;">내용/메모
           <input name="memo" id="tx-memo-input" autocomplete="off" />
@@ -7434,6 +7434,7 @@
       });
       document.getElementById("entry-modal-close").addEventListener("click", () => {
         document.getElementById("entry-modal").classList.add("hidden");
+        if (window.__pendingSwReload) { window.__pendingSwReload = false; location.reload(); }
       });
       document.getElementById("entry-modal-tabs").querySelectorAll(".subtab").forEach((b) => {
         b.addEventListener("click", () => {
@@ -8848,7 +8849,7 @@
     }
 
 
-    const APP_VERSION = "v9.58";
+    const APP_VERSION = "v9.59";
     const WHATS_NEW_STORAGE_KEY = "ggb_last_seen_version";
     const WHATS_NEW_NOTES = [
       "<strong>상단 요약 카드 상세보기 추가</strong>: 이번 달 총 출금예정·카드 결제예정·납부 완료 카드를 클릭하면 날짜·항목(카드)명·금액 내역과 합계를 즉시 확인할 수 있습니다.",
@@ -9115,9 +9116,16 @@
       });
       /* standalone test version: serviceWorker disabled */
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
         let __swReloading = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (__swReloading) return;
+          if (!hadController || __swReloading) return;
+          const busyModal = ["entry-modal", "occ-modal", "inline-cat-modal", "kpi-detail-modal"]
+            .some((id) => { const el = document.getElementById(id); return el && !el.classList.contains("hidden"); });
+          if (busyModal) {
+            window.__pendingSwReload = true;
+            return;
+          }
           __swReloading = true;
           location.reload();
         });
