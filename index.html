@@ -639,8 +639,8 @@
     .memo-suggest-item:last-child { border-bottom: 0; }
     .memo-suggest-item:hover, .memo-suggest-item.active { background: var(--accent-soft); color: var(--header-blue); font-weight: 700; }
     .memo-hide-btn {
-      border: 0; background: transparent; color: #94a3b8; cursor: pointer;
-      font-size: 13px; line-height: 1; padding: 2px 5px; border-radius: 4px;
+      border: 0; background: transparent; color: #64748b; cursor: pointer;
+      font-size: 15px; line-height: 1; padding: 3px 6px; border-radius: 4px; flex-shrink: 0;
     }
     .memo-hide-btn:hover { background: #fee2e2; color: #dc2626; }
     .memo-suggest-footer {
@@ -725,6 +725,9 @@
       #tx-form input, #tx-form select, #tx-form button { font-size: 13px; min-height: 30px; padding: 3px 6px; width: 100%; box-sizing: border-box; }
       #tx-form > div:last-child { order: 9; grid-column: span 2; }
       #tx-form #tx-submit-btn, #tx-form #tx-cancel-edit-btn { width: auto; min-width: 84px; }
+      #tx-form .memo-suggest-list { min-width: 0; box-sizing: border-box; }
+      #tx-form .memo-hide-btn { width: auto !important; min-width: 26px !important; min-height: 26px !important; padding: 2px 7px !important; }
+      #tx-form #memo-restore-hidden { width: auto !important; min-height: 24px !important; padding: 2px 8px !important; }
       .sidebar {
         position: fixed; top: 0; right: -270px; width: 256px; height: 100vh;
         z-index: 1200; background: #f8fafc; overflow-y: auto;
@@ -7272,13 +7275,26 @@
           const escMaj = (it.maj || "").replace(/"/g, "&quot;");
           const escMin = (it.min || "").replace(/"/g, "&quot;");
           const catHint = it.maj ? ` <small class="muted" style="font-weight:400;">(${it.maj}${it.min ? "·" + it.min : ""})</small>` : "";
-          return `<div class="memo-suggest-item" data-idx="${idx}" data-val="${esc}" data-maj="${escMaj}" data-min="${escMin}"><span>${it.text}${catHint}</span><span style="display:flex; align-items:center; gap:6px;"><span class="muted">${it.count}회</span><button type="button" class="memo-hide-btn" data-hide="${esc}" title="자동완성에서 숨기기">×</button></span></div>`;
+          return `<div class="memo-suggest-item" data-idx="${idx}" data-val="${esc}" data-maj="${escMaj}" data-min="${escMin}"><span style="min-width:0; flex:1; word-break:break-word;">${it.text}${catHint}</span><span style="display:flex; align-items:center; gap:4px; flex-shrink:0; white-space:nowrap;"><span class="muted">${it.count}회</span><button type="button" class="memo-hide-btn" data-hide="${esc}" title="자동완성에서 숨기기">×</button></span></div>`;
         }).join("") || '<div style="padding:8px 10px; font-size:12px;" class="muted">표시할 자동완성 항목이 없습니다.</div>';
         const footerHtml = hiddenCount > 0
           ? `<div class="memo-suggest-footer"><span>숨긴 단어 ${hiddenCount}개</span><button type="button" id="memo-restore-hidden" class="btn-secondary" style="padding:1px 6px; font-size:11px;">모두 복원</button></div>`
           : "";
         listEl.innerHTML = rowsHtml + footerHtml;
         listEl.classList.remove("hidden");
+        listEl.style.left = "0";
+        listEl.style.right = "auto";
+        const parentRect = listEl.parentElement?.getBoundingClientRect();
+        const bound = listEl.closest(".modal-content")?.getBoundingClientRect() || { left: 8, right: window.innerWidth - 8 };
+        if (parentRect) {
+          const availW = Math.max(180, bound.right - bound.left - 16);
+          const targetW = Math.min(340, availW);
+          listEl.style.width = targetW + "px";
+          if (parentRect.left + targetW > bound.right - 6) {
+            const shift = (bound.right - 6) - (parentRect.left + targetW);
+            listEl.style.left = Math.max(bound.left + 6 - parentRect.left, shift) + "px";
+          }
+        }
         listEl.querySelectorAll(".memo-suggest-item").forEach((el) => {
           el.addEventListener("mousedown", (e) => {
             if (e.target.closest(".memo-hide-btn")) return;
