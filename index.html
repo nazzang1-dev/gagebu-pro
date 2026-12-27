@@ -1947,6 +1947,39 @@
       });
     }
 
+    function migrateDefaultFamilyEventSubcats() {
+      dbState.import_meta ||= {};
+      if (dbState.import_meta.fe_subcat_v2) return false;
+      const feParent = (dbState.categories || []).find((c) => c.kind === "expense" && !c.parent_id && c.name === "경조사");
+      if (!feParent) { dbState.import_meta.fe_subcat_v2 = true; return true; }
+      const subs = (dbState.categories || []).filter((c) => c.kind === "expense" && c.parent_id === feParent.id);
+      const isLegacyDefaultOnly = subs.length === 2 && subs.some((s) => s.id === "cat_exp_sub_mxrcf3np_cv4bm3") && subs.some((s) => s.id === "cat_exp_sub_mxrcf82v_ottczl");
+      const hasLegacyTx = (dbState.transactions || []).some((t) => t.major_category === "경조사" && (t.minor_category === "축의금" || t.minor_category === "조의금"));
+      const desired = [
+        { id: "cat_exp_sub_fe_wedding", name: "결혼식", order: 28 },
+        { id: "cat_exp_sub_fe_funeral", name: "장례식", order: 29 },
+        { id: "cat_exp_sub_fe_dol", name: "돌잔치", order: 30 },
+        { id: "cat_exp_sub_fe_708090", name: "칠순/팔순/구순", order: 31 },
+        { id: "cat_exp_sub_fe_open", name: "개업/승진", order: 32 },
+        { id: "cat_exp_sub_fe_etc", name: "기타", order: 33 },
+      ];
+      if (isLegacyDefaultOnly && !hasLegacyTx) {
+        dbState.categories = dbState.categories.filter((c) => !(c.kind === "expense" && c.parent_id === feParent.id));
+        for (const d of desired) {
+          dbState.categories.push({ id: d.id, kind: "expense", parent_id: feParent.id, name: d.name, display_order: d.order, is_placeholder: false });
+        }
+      } else {
+        const existingNames = new Set(subs.map((s) => s.name));
+        for (const d of desired) {
+          if (!existingNames.has(d.name)) {
+            dbState.categories.push({ id: d.id, kind: "expense", parent_id: feParent.id, name: d.name, display_order: d.order, is_placeholder: false });
+          }
+        }
+      }
+      dbState.import_meta.fe_subcat_v2 = true;
+      return true;
+    }
+
     function dedupFixedExecTransactions() {
       const ruleNames = new Set(dbState.recurring_rules.map((r) => (r.name || "").trim()).filter(Boolean));
       const origKeys = new Set();
@@ -9128,7 +9161,7 @@
         if (prevSec?.password_hash) dbState.security = prevSec;
         await saveState();
       }
-      if (dedupFixedExecTransactions() || backfillFixedExecCategories() || backfillCardCycles() || backfillSpecialRuleAccounts()) {
+      if (dedupFixedExecTransactions() || backfillFixedExecCategories() || backfillCardCycles() || backfillSpecialRuleAccounts() || migrateDefaultFamilyEventSubcats()) {
         await saveState();
       }
       if (dbState.accounts.length === 0 && dbState.categories.length === 0 && dbState.transactions.length === 0) {
