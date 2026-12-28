@@ -1,8 +1,8 @@
 {
   "id": "/gagebu-pro/",
-  "name": "내맘대로 전문가계부 Pro",
-  "short_name": "전문가계부 Pro",
-  "description": "무서버 로컬 저장 내맘대로 전문가계부 (단일 HTML · IndexedDB)",
+  "name": "내맘대로 똑똑! 가계부 Pro",
+  "short_name": "똑똑! 가계부 Pro",
+  "description": "무서버 로컬 저장 내맘대로 똑똑! 가계부 (단일 HTML · IndexedDB)",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

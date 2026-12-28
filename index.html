@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="내맘대로 전문가계부 Pro" />
+  <meta name="apple-mobile-web-app-title" content="내맘대로 똑똑! 가계부 Pro" />
   <meta name="theme-color" content="#1e293b" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <title>내맘대로 전문가계부 Pro</title>
+  <title>내맘대로 똑똑! 가계부 Pro</title>
   <style>
     :root {
       --bg: #e6ebf1;
@@ -776,7 +776,7 @@
 <body>
   <div id="lock-screen" class="lock-overlay hidden" role="dialog" aria-modal="true">
     <div class="lock-card">
-      <h2>🔒 내맘대로 전문가계부</h2>
+      <h2>🔒 내맘대로 똑똑! 가계부</h2>
       <p class="muted" style="margin:0 0 12px;">가계부를 열람하려면 비밀번호를 입력하세요.</p>
       <form id="lock-unlock-form" style="display:flex; flex-direction:column; gap:8px;">
         <input type="password" id="lock-unlock-input" required placeholder="비밀번호 입력" autocomplete="current-password" />
@@ -798,7 +798,7 @@
   </div>
 
   <header class="blue-banner">
-    <h1>내맘대로 전문가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.62</span></h1>
+    <h1>내맘대로 똑똑! 가계부 <span style="display:inline-block; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; vertical-align:middle; margin:0 4px; letter-spacing:0.04em;">PRO</span> <span class="badge-offline">단일 HTML · IndexedDB · 무서버 · v9.62</span></h1>
     <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
       <button type="button" id="btn-top-lock" class="btn-secondary" style="font-weight:700;">🔒 비밀번호 설정</button>
       <button type="button" id="btn-top-guide" class="btn-secondary" style="font-weight:700;">📖 가계부 사용방법</button>
@@ -1195,7 +1195,7 @@
           <p class="warn-text" style="margin:8px 0 0; font-size:12px;">※ 주의: 잠금 상태에서 비밀번호를 분실할 경우 별도의 비밀번호 재설정(찾기) 기능이 제공되지 않으므로 비밀번호를 꼭 기억해 두세요.</p>
         </div>
         <div class="card-box">
-          <h2 style="margin-top:0;">📖 내맘대로 전문가계부 사용방법</h2>
+          <h2 style="margin-top:0;">📖 내맘대로 똑똑! 가계부 사용방법</h2>
           <p class="muted" style="margin-top:0;">처음 사용하시는 분을 위해 초기 계좌/카드 설정부터 매일 입력, 고정지출 확정, 카드결제, 백업까지 단계별 안내를 제공합니다.</p>
           <button id="btn-open-guide" class="btn-primary" type="button">사용방법 보기</button>
         </div>
@@ -1240,7 +1240,7 @@
   <div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-content wide" style="max-width:860px; max-height:85vh; overflow-y:auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; position:sticky; top:0; background:#fff; padding-bottom:6px; border-bottom:1px solid var(--border);">
-        <h3 style="margin:0;">📖 내맘대로 전문가계부 상세 사용방법</h3>
+        <h3 style="margin:0;">📖 내맘대로 똑똑! 가계부 상세 사용방법</h3>
         <button type="button" id="guide-modal-close" class="btn-lime">닫기(X)</button>
       </div>
       <div style="line-height:1.65; font-size:13px;">
@@ -1524,7 +1524,7 @@
   <div id="fixed-exec-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-content wide" style="max-width:960px; width:95vw;">
       <div style="display:flex; justify-content:space-between; align-items:center; background:var(--header-blue); color:#fff; padding:8px 12px; border-radius:8px; margin-bottom:10px;">
-        <strong id="fixed-exec-title">내맘대로 전문가계부 · 고정지출</strong>
+        <strong id="fixed-exec-title">내맘대로 똑똑! 가계부 · 고정지출</strong>
         <button type="button" id="fixed-exec-close" class="btn-secondary" style="padding:2px 8px;">X</button>
       </div>
       <div id="fixed-exec-header" style="background:var(--surface-soft); border:1px solid var(--border); border-bottom:0; border-radius:8px 8px 0 0; text-align:center; font-weight:700; padding:6px; color:var(--header-blue);">고정지출</div>
@@ -4672,7 +4672,7 @@
       const eCell = (ref, style) => `<c r="${ref}" s="${style}"/>`;
       const rowsXml = [];
       // Row 1: Title Banner
-      rowsXml.push(`<row r="1" ht="30" customHeight="1">${sCell("A1", "내맘대로 전문가계부 Pro · 경조사 내역 일괄 업로드 양식", 1)}${cols.slice(1).map((c) => eCell(c + "1", 1)).join("")}</row>`);
+      rowsXml.push(`<row r="1" ht="30" customHeight="1">${sCell("A1", "내맘대로 똑똑! 가계부 Pro · 경조사 내역 일괄 업로드 양식", 1)}${cols.slice(1).map((c) => eCell(c + "1", 1)).join("")}</row>`);
       // Row 2: Instructions
       rowsXml.push(`<row r="2" ht="22" customHeight="1">${sCell("A2", "※ 구분은 '받은' 또는 '보낸'으로 입력 · 날짜를 비워두면 자동으로 '날짜 미상(과거)' 처리됩니다.", 2)}${cols.slice(1).map((c) => eCell(c + "2", 2)).join("")}</row>`);
       // Row 3: Table Header
@@ -4953,7 +4953,7 @@
       const c1 = creditCards[0] ? creditCards[0].name : "신한카드";
       const c2 = creditCards[1] ? creditCards[1].name : c1;
       const rowsXml = [];
-      rowsXml.push(`<row r="1" ht="30" customHeight="1">${sCell("A1", "내맘대로 전문가계부 · 이전 카드이용내역 일괄 업로드 양식", 1)}${cols.slice(1).map((c) => eCell(c + "1", 1)).join("")}</row>`);
+      rowsXml.push(`<row r="1" ht="30" customHeight="1">${sCell("A1", "내맘대로 똑똑! 가계부 · 이전 카드이용내역 일괄 업로드 양식", 1)}${cols.slice(1).map((c) => eCell(c + "1", 1)).join("")}</row>`);
       rowsXml.push(`<row r="2" ht="22" customHeight="1">${sCell("A2", "※ 일시불은 할부개월을 1(또는 빈칸)로, 대·소항목을 비우면 '일반지출'로 자동 등록됩니다.", 2)}${cols.slice(1).map((c) => eCell(c + "2", 2)).join("")}</row>`);
       const hdrs = ["사용일", "카드명", "사용내용", "금액", "할부개월", "대항목", "소항목"];
       rowsXml.push(`<row r="3" ht="26" customHeight="1">${hdrs.map((h, i) => sCell(cols[i] + "3", h, 3)).join("")}</row>`);
@@ -8197,7 +8197,7 @@
       const hasExp = occTypes.some((tp) => tp !== "fixed_income");
       const modalKind = (hasInc && !hasExp) ? "고정수입" : (hasInc && hasExp ? "고정수입/지출" : "고정지출");
       const titleEl = document.getElementById("fixed-exec-title");
-      if (titleEl) titleEl.textContent = `내맘대로 전문가계부 · ${modalKind}`;
+      if (titleEl) titleEl.textContent = `내맘대로 똑똑! 가계부 · ${modalKind}`;
       document.getElementById("fixed-exec-header").textContent = `${modalKind} [${dueDate}]`;
       const isLoanRule = (rule) => Boolean(rule && rule.type === "loan");
       const hasLoan = occs.some((o) => isLoanRule(dbState.recurring_rules.find((r) => r.id === o.rule_id)));
@@ -9269,7 +9269,7 @@
         <h3 style="margin:0; font-size:16px; color:var(--header-blue);">🎉 업데이트 안내 (<span id="whatsnew-ver">v9.27</span>)</h3>
         <button type="button" id="whatsnew-close-x" class="btn-secondary" style="padding:2px 8px;">X</button>
       </div>
-      <p class="muted" style="margin:0 0 10px;">내맘대로 전문가계부가 최신 버전으로 업데이트되었습니다.</p>
+      <p class="muted" style="margin:0 0 10px;">내맘대로 똑똑! 가계부가 최신 버전으로 업데이트되었습니다.</p>
       <ul id="whatsnew-list" style="margin:0 0 14px; padding-left:18px; line-height:1.65; font-size:13px; color:var(--text);"></ul>
       <div style="display:flex; justify-content:flex-end;">
         <button type="button" id="whatsnew-ok-btn" class="btn-primary" style="padding:7px 18px;">확인</button>
