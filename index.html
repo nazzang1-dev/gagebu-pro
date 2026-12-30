@@ -4279,11 +4279,6 @@
                 <button type="button" id="exp-minor-desel-all" class="btn-lime">선택해제</button>
                 <button type="button" id="exp-minor-update-sel" class="btn-lime">선택된 목록 수정</button>
               </div>
-              <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; align-items:center;">
-                <select id="exp-minor-move-major">${buildMoveTargetOpts()}</select>
-                <select id="exp-minor-move-minor"><option value="">일반지출</option></select>
-                <button type="button" id="exp-minor-move-btn" class="btn-lime">선택된 목록 항목이동</button>
-              </div>
             ` : renderDragOrderHtml(`${selMajor.name} 소항목순서`, minors, "exp-minor-drag-list", "exp-minor-order-status")}
           </div>`;
       }
@@ -4483,29 +4478,6 @@
               await saveState();
               renderCurrentView();
             });
-          });
-
-          const minMoveSel = document.getElementById("exp-minor-move-major");
-          const minMoveMinSel = document.getElementById("exp-minor-move-minor");
-          minMoveSel.addEventListener("change", () => syncMinorMoveSelect(minMoveSel, minMoveMinSel));
-          document.getElementById("exp-minor-move-btn").addEventListener("click", async () => {
-            const checked = [...box.querySelectorAll(".exp-minor-chk")].filter((c) => c.checked);
-            if (checked.length === 0) { alert("이동할 소항목을 선택하세요."); return; }
-            const targetMajId = minMoveSel.value || null;
-            const targetMaj = targetMajId ? majors.find((m) => m.id === targetMajId) : null;
-            for (const chk of checked) {
-              const sub = dbState.categories.find((c) => c.id === chk.dataset.id);
-              if (!sub) continue;
-              sub.parent_id = targetMajId;
-              for (const tx of dbState.transactions) {
-                if (tx.major_category === selMajor.name && tx.minor_category === sub.name) {
-                  tx.major_category = targetMaj ? targetMaj.name : "일반지출";
-                }
-              }
-            }
-            await saveState();
-            renderCurrentView();
-            alert("선택된 소항목이 이동되었습니다.");
           });
         } else {
           bindDragOrder("exp-minor-drag-list", "exp-minor-order-status", async (ids) => {
