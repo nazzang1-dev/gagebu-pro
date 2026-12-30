@@ -5276,10 +5276,11 @@
 
     function extractFeRecordsFromSheets(sheets, defaultDir) {
       const records = [];
+      const batchId = `xl_${Date.now()}`;
       for (const { sheetName, rows } of sheets) {
         if (!rows || rows.length === 0) continue;
         let hdrIdx = -1;
-        let colMap = { dir: -1, person: -1, event: -1, amount: -1, date: -1, period: -1 };
+        let colMap = { dir: -1, person: -1, relation: -1, type: -1, detail: -1, memo: -1, amount: -1, date: -1, period: -1 };
         for (let r = 0; r < Math.min(6, rows.length); r++) {
           const row = rows[r].map((c) => String(c || "").replace(/\s+/g, "").toLowerCase());
           const pIdx = row.findIndex((c) => /^(사람이름|이름|성명|성함)$/.test(c) || c.includes("이름") || c.includes("성명"));
@@ -5290,7 +5291,10 @@
             colMap.amount = aIdx;
             colMap.dir = row.findIndex((c) => /^(구분|종류|방향)$/.test(c));
             colMap.relation = row.findIndex((c) => /관계/.test(c));
-            colMap.event = row.findIndex((c) => /행사|내용|비고|소속|메모/.test(c) && !/시기|관계/.test(c));
+            colMap.type = row.findIndex((c) => /유형/.test(c));
+            const detIdx = row.findIndex((c) => /상세|내용/.test(c));
+            colMap.detail = detIdx >= 0 ? detIdx : row.findIndex((c) => /행사/.test(c) && !/유형/.test(c));
+            colMap.memo = row.findIndex((c) => /메모|비고|소속/.test(c) && !/시기/.test(c));
             colMap.date = row.findIndex((c) => /^(날짜|일자|일시)$/.test(c) || c.includes("날짜"));
             colMap.period = row.findIndex((c) => /시기/.test(c));
             break;
@@ -5298,7 +5302,7 @@
         }
         const startRow = hdrIdx >= 0 ? hdrIdx + 1 : 0;
         if (hdrIdx < 0) {
-          colMap = { dir: 0, person: 1, event: 2, amount: 3, date: 4, period: 5 };
+          colMap = { dir: 0, person: 1, relation: -1, type: -1, detail: 2, memo: -1, amount: 3, date: 4, period: 5 };
         }
         for (let r = startRow; r < rows.length; r++) {
           const row = rows[r];
@@ -5317,7 +5321,15 @@
           const normDate = normalizeFeDateCell(rawDate);
           const isUnk = !normDate;
           const periodTxt = (colMap.period >= 0 ? String(row[colMap.period] || "").trim() : "") || (isUnk ? (sheetName || "") : "");
-          const evTxt = colMap.event >= 0 ? String(row[colMap.event] || "").trim() : "";
+          const detailTxt = colMap.detail >= 0 ? String(row[colMap.detail] || "").trim() : "";
+          const memoTxt = colMap.memo >= 0 ? String(row[colMap.memo] || "").trim() : "";
+          const typeTxt = colMap.type >= 0 ? String(row[colMap.type] || "").trim() : "";
+          let evTxt = detailTxt;
+          if (detailTxt && memoTxt && detailTxt !== memoTxt && !memoTxt.includes(detailTxt)) {
+            evTxt = `${detailTxt} (${memoTxt})`;
+          } else if (!evTxt) {
+            evTxt = memoTxt || typeTxt;
+          }
           const relTxt = colMap.relation >= 0 ? String(row[colMap.relation] || "").trim() : "";
           records.push({
             id: newId("fe"),
@@ -5329,6 +5341,7 @@
             date: normDate,
             date_unknown: isUnk,
             period_note: isUnk ? periodTxt : "",
+            import_batch: batchId,
           });
         }
       }
@@ -5416,6 +5429,8 @@
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
           <input id="fe-search-input" type="text" value="${(ui.statEventQuery || "").replace(/"/g, "&quot;")}" placeholder="사람 이름 검색 (예: 홍길동, 임꺽정)" style="width:250px; font-size:13px; padding:6px 10px;" />
           <button type="button" id="fe-search-clear" class="btn-secondary">전체보기</button>
+          <button type="button" id="fe-bulk-del-btn" class="btn-secondary hidden" style="color:var(--red); border-color:#fecdd3; font-size:12px;">🗑️ 선택 삭제 (<span id="fe-bulk-cnt">0</span>건)</button>
+          <button type="button" id="fe-del-last-batch-btn" class="btn-secondary hidden" style="color:var(--red); border-color:#fecdd3; font-size:12px;">🗑️ 최근 업로드 일괄삭제</button>
           <div class="subtabs" style="margin:0 0 0 auto; border-bottom:0; padding-bottom:0;">
             <button type="button" class="subtab ${ui.statEventTab === "detail" ? "active" : ""}" data-fetab="detail">상세 내역 비교</button>
             <button type="button" class="subtab ${ui.statEventTab === "summary" ? "active" : ""}" data-fetab="summary">인물별 요약</button>
@@ -5675,14 +5690,15 @@
 
         const sentRows = filtered.filter((x) => x.direction === "sent");
         const recvRows = filtered.filter((x) => x.direction === "received");
-        const renderTable = (rows, emptyMsg) => `
+        const renderTable = (rows, tblKey, emptyMsg) => `
           <table class="data-table" style="margin-top:4px;">
             <thead>
-              <tr><th>날짜</th><th>이름</th><th>관계</th><th>내용/행사</th><th class="num">금액</th><th>구분/관리</th></tr>
+              <tr><th style="width:28px; text-align:center;"><input type="checkbox" class="fe-chk-all" data-tbl="${tblKey}" title="현재 목록 전체 선택/해제" /></th><th>날짜</th><th>이름</th><th>관계</th><th>내용/행사</th><th class="num">금액</th><th>구분/관리</th></tr>
             </thead>
             <tbody>
               ${rows.map((r) => `
                 <tr>
+                  <td style="text-align:center;">${r.source === "custom" ? `<input type="checkbox" class="fe-row-chk" data-id="${r.id}" data-tbl="${tblKey}" />` : ""}</td>
                   <td style="text-align:center; white-space:nowrap;">${r.date_unknown ? (r.period_note ? `과거 (${r.period_note})` : "날짜 미상") : r.date}</td>
                   <td style="font-weight:700;">${r.person}</td>
                   <td style="white-space:nowrap; font-size:12px;">${r.relation || "-"}</td>
@@ -5693,7 +5709,7 @@
                       ? `<span class="muted" style="font-size:11px; margin-right:4px;">${r.overridden ? "통계수정" : "가계부 지출"}</span><button type="button" class="btn-secondary fe-edit-row" data-id="${r.id}" data-src="ledger" style="padding:1px 6px;">수정</button>${r.overridden ? ` <button type="button" class="btn-secondary fe-revert-ledger" data-id="${r.id}" style="padding:1px 6px; color:var(--blue);" title="원본 가계부 내역으로 복원">원복</button>` : ""}`
                       : `<span style="font-size:11px; font-weight:600; color:${r.direction === "sent" ? "var(--red)" : "var(--blue)"}; margin-right:4px;">${r.direction === "sent" ? "과거 입력" : "통계 입력"}</span><button type="button" class="btn-secondary fe-edit-row" data-id="${r.id}" data-src="custom" style="padding:1px 6px;">수정</button> <button type="button" class="btn-secondary fe-del-custom" data-id="${r.id}" style="padding:1px 6px; color:var(--red);">삭제</button>`}
                   </td>
-                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;" class="muted">${emptyMsg}</td></tr>`}
+                </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;" class="muted">${emptyMsg}</td></tr>`}
             </tbody>
           </table>`;
 
@@ -5704,16 +5720,62 @@
                 <span>보낸 내역 (${sentRows.length}건 · 합계 ${sentSum.toLocaleString()}원)</span>
                 <button type="button" class="btn-secondary fe-quick-add" data-dir="sent" style="padding:2px 8px; font-size:11px; color:var(--red); border-color:#fecdd3;">+ 과거 보낸 내역</button>
               </div>
-              ${renderTable(sentRows, "보낸 경조사 내역이 없습니다.")}
+              ${renderTable(sentRows, "sent", "보낸 경조사 내역이 없습니다.")}
             </div>
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; font-weight:700; color:var(--blue); padding:6px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;">
                 <span>받은 내역 (${recvRows.length}건 · 합계 ${recvSum.toLocaleString()}원)</span>
                 <button type="button" class="btn-secondary fe-quick-add" data-dir="received" style="padding:2px 8px; font-size:11px; color:var(--blue); border-color:#bfdbfe;">+ 받은 내역</button>
               </div>
-              ${renderTable(recvRows, "받은 경조사 내역이 없습니다.")}
+              ${renderTable(recvRows, "recv", "받은 경조사 내역이 없습니다.")}
             </div>
           </div>`;
+
+        const bulkDelBtn = document.getElementById("fe-bulk-del-btn");
+        const bulkCntEl = document.getElementById("fe-bulk-cnt");
+        const lastBatchBtn = document.getElementById("fe-del-last-batch-btn");
+        const updateBulkUi = () => {
+          const checked = [...resBox.querySelectorAll(".fe-row-chk:checked")];
+          if (bulkCntEl) bulkCntEl.textContent = String(checked.length);
+          if (bulkDelBtn) bulkDelBtn.classList.toggle("hidden", checked.length === 0);
+          const batches = (dbState.family_event_records || []).map((r) => r.import_batch).filter(Boolean);
+          const latestBatch = batches.length ? batches[batches.length - 1] : "";
+          if (lastBatchBtn) {
+            const bCnt = latestBatch ? (dbState.family_event_records || []).filter((r) => r.import_batch === latestBatch).length : 0;
+            lastBatchBtn.classList.toggle("hidden", bCnt === 0);
+            lastBatchBtn.textContent = `🗑️ 최근 업로드 일괄삭제 (${bCnt}건)`;
+            lastBatchBtn.dataset.batch = latestBatch;
+          }
+        };
+        updateBulkUi();
+        resBox.querySelectorAll(".fe-chk-all").forEach((chk) => chk.addEventListener("change", () => {
+          const tbl = chk.dataset.tbl;
+          resBox.querySelectorAll(`.fe-row-chk[data-tbl="${tbl}"]`).forEach((c) => { c.checked = chk.checked; });
+          updateBulkUi();
+        }));
+        resBox.querySelectorAll(".fe-row-chk").forEach((c) => c.addEventListener("change", updateBulkUi));
+        if (bulkDelBtn) {
+          bulkDelBtn.onclick = async () => {
+            const ids = new Set([...resBox.querySelectorAll(".fe-row-chk:checked")].map((c) => c.dataset.id));
+            if (ids.size === 0) return;
+            if (!confirm(`선택한 통계 경조사 내역 ${ids.size}건을 일괄 삭제할까요?`)) return;
+            dbState.family_event_records = (dbState.family_event_records || []).filter((r) => !ids.has(r.id));
+            await saveState();
+            renderEventResults();
+          };
+        }
+        if (lastBatchBtn) {
+          lastBatchBtn.onclick = async () => {
+            const batch = lastBatchBtn.dataset.batch;
+            if (!batch) return;
+            const cnt = (dbState.family_event_records || []).filter((r) => r.import_batch === batch).length;
+            if (cnt === 0) return;
+            if (!confirm(`가장 최근 엑셀 일괄 업로드로 추가된 ${cnt}건을 모두 삭제할까요?`)) return;
+            dbState.family_event_records = (dbState.family_event_records || []).filter((r) => r.import_batch !== batch);
+            await saveState();
+            renderEventResults();
+          };
+        }
 
         resBox.querySelectorAll(".fe-quick-add").forEach((b) => b.addEventListener("click", () => {
           resetFeForm();
