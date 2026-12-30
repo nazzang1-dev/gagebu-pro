@@ -3712,7 +3712,8 @@
           <div class="row-actions">
             <label>결산일: 매달 <input id="settle-day-input" type="number" min="1" max="31" value="${dbState.settlement_day || 1}" style="width:70px;" /> 일</label>
             <button id="btn-save-settle" class="btn-lime" type="button">저장</button>
-          </div>`;
+          </div>
+          <div class="muted" style="margin-top:8px; font-size:12.5px;">💡 월별로 통계를 내시려면 결산일을 <strong>1일</strong>로 설정하세요.</div>`;
         document.getElementById("btn-save-settle").addEventListener("click", async () => {
           const val = Number(document.getElementById("settle-day-input").value);
           if (val >= 1 && val <= 31) {

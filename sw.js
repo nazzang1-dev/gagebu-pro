@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "ggb-pro-pwa-v9.62-15";
+﻿const CACHE_NAME = "ggb-pro-pwa-v9.62-16";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
