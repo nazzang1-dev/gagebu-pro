@@ -4529,6 +4529,25 @@
       return first;
     }
 
+    const DEFAULT_FE_RELATIONS = ["친구/지인", "직장/동료", "가족/친척", "거래처/비즈니스", "모임/동호회", "기타"];
+    function getFeRelationOptions() {
+      const set = new Set(DEFAULT_FE_RELATIONS);
+      const ovs = dbState.family_event_overrides || {};
+      for (const k of Object.keys(ovs)) {
+        const rel = String((ovs[k] && ovs[k].relation) || "").trim();
+        if (rel) set.add(rel);
+      }
+      for (const t of dbState.transactions || []) {
+        const rel = String(t.fe_relation || "").trim();
+        if (rel) set.add(rel);
+      }
+      for (const r of dbState.family_event_records || []) {
+        const rel = String(r.relation || "").trim();
+        if (rel) set.add(rel);
+      }
+      return [...set];
+    }
+
     function getAllFamilyEventEntries() {
       const overrides = dbState.family_event_overrides || {};
       const ledgerSent = (dbState.transactions || [])
@@ -4543,6 +4562,7 @@
             date_unknown: false,
             period_note: "",
             person: extractFamilyEventPerson(t.memo, t.minor_category),
+            relation: String(t.fe_relation || "").trim(),
             event_name: t.minor_category || "경조사",
             memo: t.memo || "",
             amount: Number(t.amount || 0),
@@ -4555,6 +4575,7 @@
             date_unknown: Boolean(ov.date_unknown),
             period_note: ov.period_note ?? "",
             person: (ov.person || "").trim() || base.person,
+            relation: ov.relation !== undefined ? String(ov.relation || "").trim() : base.relation,
             event_name: ov.event_name ?? base.event_name,
             memo: ov.memo ?? base.memo,
             amount: ov.amount != null ? Number(ov.amount) : base.amount,
@@ -4569,6 +4590,7 @@
         date_unknown: Boolean(r.date_unknown),
         period_note: r.period_note || "",
         person: (r.person || "").trim() || "(이름없음)",
+        relation: String(r.relation || "").trim(),
         event_name: r.event_name || "",
         memo: r.memo || "",
         amount: Number(r.amount || 0),
@@ -5267,7 +5289,8 @@
             colMap.person = pIdx;
             colMap.amount = aIdx;
             colMap.dir = row.findIndex((c) => /^(구분|종류|방향)$/.test(c));
-            colMap.event = row.findIndex((c) => /행사|내용|비고|관계|소속|메모/.test(c) && !/시기/.test(c));
+            colMap.relation = row.findIndex((c) => /관계/.test(c));
+            colMap.event = row.findIndex((c) => /행사|내용|비고|소속|메모/.test(c) && !/시기|관계/.test(c));
             colMap.date = row.findIndex((c) => /^(날짜|일자|일시)$/.test(c) || c.includes("날짜"));
             colMap.period = row.findIndex((c) => /시기/.test(c));
             break;
@@ -5295,10 +5318,12 @@
           const isUnk = !normDate;
           const periodTxt = (colMap.period >= 0 ? String(row[colMap.period] || "").trim() : "") || (isUnk ? (sheetName || "") : "");
           const evTxt = colMap.event >= 0 ? String(row[colMap.event] || "").trim() : "";
+          const relTxt = colMap.relation >= 0 ? String(row[colMap.relation] || "").trim() : "";
           records.push({
             id: newId("fe"),
             direction: dir,
             person,
+            relation: relTxt,
             event_name: evTxt,
             amount: amt,
             date: normDate,
@@ -5354,6 +5379,10 @@
             <label>사람 이름
               <input id="fe-person" required placeholder="예: 홍길동" />
             </label>
+            <label>관계/그룹
+              <select id="fe-relation-sel"></select>
+              <input id="fe-relation" class="hidden" placeholder="새 관계 입력" style="margin-top:4px;" />
+            </label>
             <label>행사/내용
               <input id="fe-event" placeholder="예: 결혼 축의금, 부친상" />
             </label>
@@ -5400,6 +5429,23 @@
       const editSrcInp = document.getElementById("fe-edit-source");
       const cancelEditBtn = document.getElementById("fe-cancel-edit");
       const dirInp = document.getElementById("fe-direction");
+      const relSel = document.getElementById("fe-relation-sel");
+      const relInp = document.getElementById("fe-relation");
+      function refreshFeRelationOptions(selectedVal) {
+        const opts = getFeRelationOptions();
+        const target = String(selectedVal || relSel.value || "친구/지인").trim() || "친구/지인";
+        if (target && target !== "__custom__" && !opts.includes(target)) opts.push(target);
+        relSel.innerHTML = opts.map((v) => `<option value="${v.replace(/"/g, "&quot;")}">${v}</option>`).join("") + `<option value="__custom__">✏️ 직접 입력...</option>`;
+        relSel.value = opts.includes(target) ? target : "친구/지인";
+        relInp.value = "";
+        relInp.classList.add("hidden");
+      }
+      relSel.addEventListener("change", () => {
+        const isCustom = relSel.value === "__custom__";
+        relInp.classList.toggle("hidden", !isCustom);
+        if (isCustom) relInp.focus();
+      });
+      refreshFeRelationOptions("친구/지인");
       const modeRecvBtn = document.getElementById("fe-mode-recv");
       const modeSentBtn = document.getElementById("fe-mode-sent");
       const submitBtn = document.getElementById("fe-submit-btn");
@@ -5423,6 +5469,7 @@
         editIdInp.value = "";
         editSrcInp.value = "";
         document.getElementById("fe-person").value = "";
+        refreshFeRelationOptions("친구/지인");
         document.getElementById("fe-event").value = "";
         document.getElementById("fe-amount").value = "";
         document.getElementById("fe-period-note").value = "";
@@ -5453,6 +5500,7 @@
         const amt = parseMoney(document.getElementById("fe-amount").value);
         if (!person || amt <= 0) { alert("사람 이름과 금액을 입력하세요."); return; }
         const isUnk = unkChk.checked;
+        const relVal = (relSel.value === "__custom__" ? relInp.value : relSel.value).trim() || "친구/지인";
         const eventText = document.getElementById("fe-event").value.trim();
         const dateVal = isUnk ? "" : (dateInp.value || getLocalTodayIso());
         const periodVal = isUnk ? document.getElementById("fe-period-note").value.trim() : "";
@@ -5462,6 +5510,7 @@
           dbState.family_event_overrides ||= {};
           dbState.family_event_overrides[editId] = {
             person,
+            relation: relVal,
             event_name: eventText,
             memo: eventText,
             amount: amt,
@@ -5474,6 +5523,7 @@
           if (rec) {
             rec.direction = dirInp.value;
             rec.person = person;
+            rec.relation = relVal;
             rec.event_name = eventText;
             rec.memo = "";
             rec.amount = amt;
@@ -5486,6 +5536,7 @@
             id: newId("fe"),
             direction: dirInp.value,
             person,
+            relation: relVal,
             event_name: eventText,
             amount: amt,
             date: dateVal,
@@ -5567,7 +5618,7 @@
         const all = getAllFamilyEventEntries();
         const q = (ui.statEventQuery || "").trim().toLowerCase();
         const filtered = q
-          ? all.filter((x) => `${x.person} ${x.event_name} ${x.memo}`.toLowerCase().includes(q))
+          ? all.filter((x) => `${x.person} ${x.relation || ""} ${x.event_name} ${x.memo}`.toLowerCase().includes(q))
           : all;
 
         const sentSum = filtered.filter((x) => x.direction === "sent").reduce((s, x) => s + x.amount, 0);
@@ -5627,13 +5678,14 @@
         const renderTable = (rows, emptyMsg) => `
           <table class="data-table" style="margin-top:4px;">
             <thead>
-              <tr><th>날짜</th><th>이름</th><th>내용/행사</th><th class="num">금액</th><th>구분/관리</th></tr>
+              <tr><th>날짜</th><th>이름</th><th>관계</th><th>내용/행사</th><th class="num">금액</th><th>구분/관리</th></tr>
             </thead>
             <tbody>
               ${rows.map((r) => `
                 <tr>
                   <td style="text-align:center; white-space:nowrap;">${r.date_unknown ? (r.period_note ? `과거 (${r.period_note})` : "날짜 미상") : r.date}</td>
                   <td style="font-weight:700;">${r.person}</td>
+                  <td style="white-space:nowrap; font-size:12px;">${r.relation || "-"}</td>
                   <td>${r.memo || r.event_name || "-"}</td>
                   <td class="num" style="font-weight:700;">${r.amount.toLocaleString()}</td>
                   <td style="text-align:center; white-space:nowrap;">
@@ -5641,7 +5693,7 @@
                       ? `<span class="muted" style="font-size:11px; margin-right:4px;">${r.overridden ? "통계수정" : "가계부 지출"}</span><button type="button" class="btn-secondary fe-edit-row" data-id="${r.id}" data-src="ledger" style="padding:1px 6px;">수정</button>${r.overridden ? ` <button type="button" class="btn-secondary fe-revert-ledger" data-id="${r.id}" style="padding:1px 6px; color:var(--blue);" title="원본 가계부 내역으로 복원">원복</button>` : ""}`
                       : `<span style="font-size:11px; font-weight:600; color:${r.direction === "sent" ? "var(--red)" : "var(--blue)"}; margin-right:4px;">${r.direction === "sent" ? "과거 입력" : "통계 입력"}</span><button type="button" class="btn-secondary fe-edit-row" data-id="${r.id}" data-src="custom" style="padding:1px 6px;">수정</button> <button type="button" class="btn-secondary fe-del-custom" data-id="${r.id}" style="padding:1px 6px; color:var(--red);">삭제</button>`}
                   </td>
-                </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;" class="muted">${emptyMsg}</td></tr>`}
+                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;" class="muted">${emptyMsg}</td></tr>`}
             </tbody>
           </table>`;
 
@@ -5677,6 +5729,7 @@
           setFeMode(item.direction);
           modeRecvBtn.disabled = item.source === "ledger";
           document.getElementById("fe-person").value = item.person || "";
+          refreshFeRelationOptions(item.relation || "친구/지인");
           document.getElementById("fe-event").value = item.memo || item.event_name || "";
           document.getElementById("fe-amount").value = fmtMoneyVal(item.amount);
           unkChk.checked = Boolean(item.date_unknown);
