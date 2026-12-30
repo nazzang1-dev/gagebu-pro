@@ -12,7 +12,7 @@
   <g clip-path="url(#rr)">
     <rect width="512" height="512" fill="#ffffff"/>
     <rect width="512" height="176" fill="url(#bgGrad)"/>
-    <text x="256" y="120" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="68" font-weight="800" fill="#ffffff">전문가계부</text>
+    <text x="256" y="120" text-anchor="middle" font-family="'Pretendard', 'Malgun Gothic', sans-serif" font-size="64" font-weight="800" fill="#ffffff">똑똑!가계부</text>
     <path d="M 150 236 L 196 362 L 256 250 L 316 362 L 362 236" fill="none" stroke="#1e293b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
     <line x1="132" y1="298" x2="380" y2="298" stroke="#1e293b" stroke-width="18" stroke-linecap="round"/>
     <rect x="108" y="402" width="296" height="30" rx="15" fill="#10b981"/>
