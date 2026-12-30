@@ -5700,7 +5700,7 @@
                 <tr>
                   <td style="text-align:center;">${r.source === "custom" ? `<input type="checkbox" class="fe-row-chk" data-id="${r.id}" data-tbl="${tblKey}" />` : ""}</td>
                   <td style="text-align:center; white-space:nowrap;">${r.date_unknown ? (r.period_note ? `과거 (${r.period_note})` : "날짜 미상") : r.date}</td>
-                  <td style="font-weight:700;">${r.person}</td>
+                  <td style="font-weight:700; white-space:nowrap;">${r.person}</td>
                   <td style="white-space:nowrap; font-size:12px;">${r.relation || "-"}</td>
                   <td>${r.memo || r.event_name || "-"}</td>
                   <td class="num" style="font-weight:700;">${r.amount.toLocaleString()}</td>
