@@ -5403,7 +5403,6 @@
           <input id="fe-search-input" type="text" value="${(ui.statEventQuery || "").replace(/"/g, "&quot;")}" placeholder="사람 이름 검색 (예: 홍길동, 임꺽정)" style="width:250px; font-size:13px; padding:6px 10px;" />
           <button type="button" id="fe-search-clear" class="btn-secondary">전체보기</button>
           <button type="button" id="fe-bulk-del-btn" class="btn-secondary hidden" style="color:var(--red); border-color:#fecdd3; font-size:12px;">🗑️ 선택 삭제 (<span id="fe-bulk-cnt">0</span>건)</button>
-          <button type="button" id="fe-del-last-batch-btn" class="btn-secondary hidden" style="color:var(--red); border-color:#fecdd3; font-size:12px;">🗑️ 최근 업로드 일괄삭제</button>
           <div class="subtabs" style="margin:0 0 0 auto; border-bottom:0; padding-bottom:0;">
             <button type="button" class="subtab ${ui.statEventTab === "detail" ? "active" : ""}" data-fetab="detail">상세 내역 비교</button>
             <button type="button" class="subtab ${ui.statEventTab === "summary" ? "active" : ""}" data-fetab="summary">인물별 요약</button>
@@ -5716,19 +5715,10 @@
 
         const bulkDelBtn = document.getElementById("fe-bulk-del-btn");
         const bulkCntEl = document.getElementById("fe-bulk-cnt");
-        const lastBatchBtn = document.getElementById("fe-del-last-batch-btn");
         const updateBulkUi = () => {
           const checked = [...resBox.querySelectorAll(".fe-row-chk:checked")];
           if (bulkCntEl) bulkCntEl.textContent = String(checked.length);
           if (bulkDelBtn) bulkDelBtn.classList.toggle("hidden", checked.length === 0);
-          const batches = (dbState.family_event_records || []).map((r) => r.import_batch).filter(Boolean);
-          const latestBatch = batches.length ? batches[batches.length - 1] : "";
-          if (lastBatchBtn) {
-            const bCnt = latestBatch ? (dbState.family_event_records || []).filter((r) => r.import_batch === latestBatch).length : 0;
-            lastBatchBtn.classList.toggle("hidden", bCnt === 0);
-            lastBatchBtn.textContent = `🗑️ 최근 업로드 일괄삭제 (${bCnt}건)`;
-            lastBatchBtn.dataset.batch = latestBatch;
-          }
         };
         updateBulkUi();
         resBox.querySelectorAll(".fe-chk-all").forEach((chk) => chk.addEventListener("change", () => {
@@ -5743,18 +5733,6 @@
             if (ids.size === 0) return;
             if (!confirm(`선택한 통계 경조사 내역 ${ids.size}건을 일괄 삭제할까요?`)) return;
             dbState.family_event_records = (dbState.family_event_records || []).filter((r) => !ids.has(r.id));
-            await saveState();
-            renderEventResults();
-          };
-        }
-        if (lastBatchBtn) {
-          lastBatchBtn.onclick = async () => {
-            const batch = lastBatchBtn.dataset.batch;
-            if (!batch) return;
-            const cnt = (dbState.family_event_records || []).filter((r) => r.import_batch === batch).length;
-            if (cnt === 0) return;
-            if (!confirm(`가장 최근 엑셀 일괄 업로드로 추가된 ${cnt}건을 모두 삭제할까요?`)) return;
-            dbState.family_event_records = (dbState.family_event_records || []).filter((r) => r.import_batch !== batch);
             await saveState();
             renderEventResults();
           };
