@@ -7623,7 +7623,7 @@
             const smsEl = document.getElementById("tx-sms-input");
             if (smsEl) {
               smsEl.value = prevSms;
-              applySmsParse();
+              applySmsParse(false);
             }
           }
         });
@@ -8010,7 +8010,22 @@
         return { amount, date, installment, matchedCard, matchedAcc, memo };
       }
 
-      function applySmsParse() {
+      function detectSmsTxType(rawSms, res) {
+        const smsForType = String(rawSms || "").replace(/입출금/g, "");
+        const hasIncomeKeyword = /(?:입금(?!계좌|은행|자|인)|받으셨|수령|급여)/i.test(smsForType);
+        if (/계좌이체|내계좌|이체출금|출금이체|타행이체|이체완료|송금완료/i.test(smsForType) && !/이체입금|입금이체/i.test(smsForType)) {
+          return "계좌이체";
+        }
+        if (hasIncomeKeyword && !/출금|결제|승인|송금|이체출금|출금이체/i.test(smsForType)) {
+          return "수입작성";
+        }
+        if ((res && res.matchedCard) || /카드|일시불|할부|승인/i.test(smsForType)) {
+          return "카드사용";
+        }
+        return "지출작성";
+      }
+
+      function applySmsParse(allowAutoSwitch = true) {
         const raw = document.getElementById("tx-sms-input")?.value || "";
         const res = parseKoreanSmsText(raw);
         if (!res || (!res.amount && !res.memo && !res.date)) {
@@ -8018,7 +8033,18 @@
           return;
         }
         const f = document.getElementById("tx-form");
-        const txType = document.getElementById("tx-type-input").value;
+        let txType = document.getElementById("tx-type-input").value;
+        if (allowAutoSwitch && txType !== "계좌이체") {
+          const detectedType = detectSmsTxType(raw, res);
+          if (detectedType && detectedType !== txType) {
+            window.__skipNextClipCheck = true;
+            openEntryPopup(detectedType, res.date || document.getElementById("tx-date-input").value);
+            const smsEl = document.getElementById("tx-sms-input");
+            if (smsEl) smsEl.value = raw;
+            applySmsParse(false);
+            return;
+          }
+        }
         if (res.date) f.date.value = res.date;
         if (res.amount > 0) f.amount.value = res.amount.toLocaleString("ko-KR");
         if (txType === "카드사용") {
@@ -8087,16 +8113,7 @@
           const rawSms = (usp.get("auto_sms") || usp.get("sms") || "").trim();
           if (!rawSms) return;
           const res = parseKoreanSmsText(rawSms);
-          let detectedType = "지출작성";
-          const smsForType = rawSms.replace(/입출금/g, "");
-          const hasIncomeKeyword = /(?:입금(?!계좌|은행|자|인)|받으셨|수령|급여)/i.test(smsForType);
-          if (/계좌이체|내계좌|이체출금|출금이체|타행이체|이체완료|송금완료/i.test(smsForType) && !/이체입금|입금이체/i.test(smsForType)) {
-            detectedType = "계좌이체";
-          } else if (hasIncomeKeyword && !/출금|결제|승인|송금|이체출금|출금이체/i.test(smsForType)) {
-            detectedType = "수입작성";
-          } else if ((res && res.matchedCard) || /카드|일시불|할부|승인/i.test(smsForType)) {
-            detectedType = "카드사용";
-          }
+          const detectedType = detectSmsTxType(rawSms, res);
           window.__skipNextClipCheck = true;
           openEntryPopup(detectedType, (res && res.date) || getLocalTodayIso());
           document.getElementById("tx-sms-input").value = rawSms;
