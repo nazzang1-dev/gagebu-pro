@@ -7945,10 +7945,11 @@
         const norm = (s) => String(s || "").toLowerCase().replace(/[\s_\-()]/g, "");
         const normText = norm(text);
         const brandGroups = [
-          ["하나"], ["신한"], ["국민", "kb"], ["삼성"], ["현대"], ["롯데"],
-          ["농협", "nh"], ["우리"], ["비씨", "bc"], ["기업", "ibk"], ["sc", "제일"],
-          ["카카오"], ["토스"], ["케이뱅크"], ["새마을"], ["경남", "bnk"], ["부산"], ["미래에셋"],
+          ["하나", "hana", "keb"], ["신한", "shinhan"], ["국민", "kb", "kbbank", "kookmin"], ["삼성", "samsung"], ["현대", "hyundai"], ["롯데", "lotte"],
+          ["농협", "nh", "nonghyup"], ["우리", "woori"], ["비씨", "bc"], ["기업", "ibk"], ["sc", "제일", "scfirst"],
+          ["카카오", "kakao"], ["토스", "toss"], ["케이뱅크", "kbank"], ["새마을", "kfcc", "saemaul"], ["경남", "bnk", "knbank"], ["부산", "busan"], ["미래에셋", "mirae"],
         ];
+        const accNumTokens = (text.match(/\d{4,}/g) || []).filter((d) => d.length >= 4 && d.length <= 8);
         const findBestMatch = (list) => {
           let best = null, bestScore = 0;
           for (const item of list || []) {
@@ -7957,6 +7958,9 @@
             if (!nName) continue;
             let score = 0;
             if (normText.includes(nName)) score += 100 + nName.length;
+            for (const d of accNumTokens) {
+              if (nName.includes(d)) score += 80;
+            }
             for (const grp of brandGroups) {
               if (grp.some((k) => nName.includes(k)) && grp.some((k) => normText.includes(k))) {
                 score += 20;
@@ -7975,6 +7979,7 @@
         for (const line of lines) {
           if (/^(?:누적|잔액|한도|가용|고객센터|문의|출금후잔액)/i.test(line)) continue;
           let s = line
+            .replace(/\b(?:com|kr|net|org)\.[a-z0-9_.-]+/gi, " ")
             .replace(/\[?(?:web|국외)발신\]?/gi, " ")
             .replace(/(?:누적|잔액|한도|가용|출금후잔액)[\s:]*[0-9,]+(?:\s*원)?/gi, " ")
             .replace(/\([0-9*]{2,6}\)/g, " ")
