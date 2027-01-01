@@ -7615,8 +7615,17 @@
       });
       document.getElementById("entry-modal-tabs").querySelectorAll(".subtab").forEach((b) => {
         b.addEventListener("click", () => {
+          const prevSms = (document.getElementById("tx-sms-input")?.value || "").trim();
           const d = document.getElementById("tx-date-input").value;
+          if (prevSms) window.__skipNextClipCheck = true;
           openEntryPopup(b.dataset.mtype, d);
+          if (prevSms && ["카드사용", "지출작성", "수입작성", "계좌이체"].includes(b.dataset.mtype)) {
+            const smsEl = document.getElementById("tx-sms-input");
+            if (smsEl) {
+              smsEl.value = prevSms;
+              applySmsParse();
+            }
+          }
         });
       });
       document.getElementById("tx-date-input").addEventListener("change", (e) => {
@@ -7904,7 +7913,7 @@
       setupMemoAutocomplete();
       function parseKoreanSmsText(rawText) {
         const text = String(rawText || "").replace(/\r/g, "\n").trim();
-        if (!text) return null;
+        if (!text || /^["']?https?:\/\//i.test(text)) return null;
         const cleanForAmt = text
           .replace(/(?:누적|잔액|한도|가용|출금후잔액)[^\n]*/g, " ");
         let amount = 0;
@@ -8010,8 +8019,14 @@
         if (txType === "카드사용") {
           if (res.matchedCard) f.card_id.value = res.matchedCard.id;
           if (res.installment) f.installment_months.value = String(res.installment);
-        } else if ((txType === "지출작성" || txType === "계좌이체") && res.matchedAcc) {
+        } else if (txType === "지출작성" && res.matchedAcc) {
           f.from_account_id.value = res.matchedAcc.id;
+        } else if (txType === "계좌이체" && res.matchedAcc) {
+          if (/(?:입금(?!계좌|은행|자|인))/i.test(raw) && !/출금/i.test(raw)) {
+            f.to_account_id.value = res.matchedAcc.id;
+          } else {
+            f.from_account_id.value = res.matchedAcc.id;
+          }
         } else if (txType === "수입작성" && res.matchedAcc) {
           f.to_account_id.value = res.matchedAcc.id;
         }
