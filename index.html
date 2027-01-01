@@ -990,7 +990,7 @@
         <div class="card-box">
           <h2 style="margin-top:0;">전체 거래내역 조회</h2>
           <div class="row-actions" style="margin-bottom:8px;">
-            <input id="tx-search" type="search" placeholder="내용·거래처·계좌·카드 검색" />
+            <input id="tx-search" type="search" placeholder="대항목·소항목·내용·거래처·계좌·카드 검색" />
             <select id="tx-type-filter">
               <option value="">전체 유형</option>
               <option value="지출작성">지출작성</option>
@@ -1212,7 +1212,7 @@
         <button class="side-btn" data-view="accounts-plan" type="button">통장별 준비금액</button>
       </div>
       <div class="side-group">
-        <h3>가계부통계</h3>
+        <h3>가계부 통계</h3>
         <button class="side-btn" data-view="transactions" type="button">전체거래내역</button>
         <button class="side-btn" data-view="stat-nclass" type="button">대소항목별통계</button>
         <button class="side-btn" data-view="stat-detail" type="button">월세부통계</button>
@@ -1225,7 +1225,7 @@
         <button class="side-btn side-btn-special" data-view="stat-event" type="button"><span>경조사통계</span><span class="side-special-badge">★ 특화</span></button>
       </div>
       <div class="side-group">
-        <h3>가계부설정</h3>
+        <h3>가계부 설정</h3>
         <button class="side-btn" data-view="settings" type="button">통장/카드설정</button>
         <button class="side-btn" data-view="income-rules" type="button">고정수입설정</button>
         <button class="side-btn" data-view="rules" type="button">고정지출설정</button>
@@ -6411,7 +6411,8 @@
         if (type && tx.type !== type) return false;
         if (month && !(tx.date || "").startsWith(month)) return false;
         if (q) {
-          const hay = [tx.memo, tx.counterparty, tx.account_raw, tx.to_account_raw, tx.card_raw, tx.type].join(" ").toLowerCase();
+          const stCat = parseStatCat(tx);
+          const hay = [tx.major_category, tx.minor_category, stCat.maj, stCat.min, tx.memo, tx.counterparty, tx.account_raw, tx.to_account_raw, tx.card_raw, tx.type].join(" ").toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
