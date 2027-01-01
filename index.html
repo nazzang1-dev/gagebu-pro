@@ -8088,12 +8088,13 @@
           if (!rawSms) return;
           const res = parseKoreanSmsText(rawSms);
           let detectedType = "지출작성";
-          const hasIncomeKeyword = /(?:입금(?!계좌|은행|자|인)|받으셨|수령|급여)/i.test(rawSms);
-          if (/계좌이체|내계좌|이체출금|출금이체|타행이체|이체완료|송금완료/i.test(rawSms) && !/이체입금|입금이체/i.test(rawSms)) {
+          const smsForType = rawSms.replace(/입출금/g, "");
+          const hasIncomeKeyword = /(?:입금(?!계좌|은행|자|인)|받으셨|수령|급여)/i.test(smsForType);
+          if (/계좌이체|내계좌|이체출금|출금이체|타행이체|이체완료|송금완료/i.test(smsForType) && !/이체입금|입금이체/i.test(smsForType)) {
             detectedType = "계좌이체";
-          } else if (hasIncomeKeyword && !/출금|결제|승인|송금|이체출금|출금이체/i.test(rawSms)) {
+          } else if (hasIncomeKeyword && !/출금|결제|승인|송금|이체출금|출금이체/i.test(smsForType)) {
             detectedType = "수입작성";
-          } else if ((res && res.matchedCard) || /카드|일시불|할부|승인/i.test(rawSms)) {
+          } else if ((res && res.matchedCard) || /카드|일시불|할부|승인/i.test(smsForType)) {
             detectedType = "카드사용";
           }
           window.__skipNextClipCheck = true;
