@@ -8019,7 +8019,9 @@
         if (hasIncomeKeyword && !/출금|결제|승인|송금|이체출금|출금이체/i.test(smsForType)) {
           return "수입작성";
         }
-        if ((res && res.matchedCard) || /카드|일시불|할부|승인/i.test(smsForType)) {
+        const hasCardKeyword = /카드|일시불|할부|승인|체크/i.test(smsForType);
+        const isBankWithdrawal = /출금|자동이체|자동납부/i.test(smsForType) || /\d{2,4}-\*{2,}/.test(smsForType);
+        if (hasCardKeyword || (res && res.matchedCard && !isBankWithdrawal)) {
           return "카드사용";
         }
         return "지출작성";
